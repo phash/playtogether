@@ -6,7 +6,7 @@ import { useGameStore } from '../store/gameStore';
 import type { QuizChampGameState } from '@playtogether/shared';
 
 export default function QuizChampGame() {
-  const { gameState, sendGameAction, room, playerId } = useGameStore();
+  const { gameState, sendGameAction, room, playerId, timerValue } = useGameStore();
   const state = gameState as QuizChampGameState;
 
   if (!state || !room || !playerId) {
@@ -25,10 +25,11 @@ export default function QuizChampGame() {
 
   // Timer bar
   const maxTime = room.settings.timePerRound || 20;
-  const timerPercent = Math.max(0, (state.timeRemaining / maxTime) * 100);
-  const timerColor = state.timeRemaining > 12
+  const currentTime = timerValue ?? maxTime;
+  const timerPercent = Math.max(0, (currentTime / maxTime) * 100);
+  const timerColor = timerPercent > 60
     ? 'var(--success)'
-    : state.timeRemaining > 6
+    : timerPercent > 30
       ? 'var(--warning)'
       : 'var(--error)';
 

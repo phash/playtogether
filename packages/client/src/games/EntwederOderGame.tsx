@@ -6,7 +6,7 @@ import { useGameStore } from '../store/gameStore';
 import type { EntwederOderGameState } from '@playtogether/shared';
 
 export default function EntwederOderGame() {
-  const { gameState, sendGameAction, room, playerId } = useGameStore();
+  const { gameState, sendGameAction, room, playerId, timerValue } = useGameStore();
   const state = gameState as EntwederOderGameState;
 
   if (!state || !room || !playerId) {
@@ -24,10 +24,11 @@ export default function EntwederOderGame() {
 
   // Timer bar
   const maxTime = room.settings.timePerRound || 15;
-  const timerPercent = Math.max(0, (state.timeRemaining / maxTime) * 100);
-  const timerColor = timerPercent > 50
+  const currentTime = timerValue ?? maxTime;
+  const timerPercent = Math.max(0, (currentTime / maxTime) * 100);
+  const timerColor = timerPercent > 60
     ? 'var(--success)'
-    : timerPercent > 25
+    : timerPercent > 30
       ? 'var(--warning)'
       : 'var(--error)';
 
