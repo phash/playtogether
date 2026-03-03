@@ -251,8 +251,6 @@ export class RoomManager {
       maxPlayers: room.maxPlayers,
       minPlayers: room.minPlayers,
       settings: room.settings,
-      playlist: room.playlist,
-      currentPlaylistIndex: room.currentPlaylistIndex,
     };
   }
 

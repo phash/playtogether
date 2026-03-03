@@ -13,7 +13,6 @@ import type {
   EquippedCosmetics,
   ReactionType,
   MoodyReaction,
-  PlaylistItem,
   GameType,
 } from '@playtogether/shared';
 import { generateId, getGameInfo } from '@playtogether/shared';
@@ -103,9 +102,6 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
           break;
         case 'update_settings':
           handleUpdateSettings(message.payload);
-          break;
-        case 'playlist_update':
-          handlePlaylistUpdate(message.payload);
           break;
         case 'game_vote':
           handleGameVote(message.payload);
@@ -528,37 +524,6 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
       }
 
       room.settings = { ...room.settings, ...payload };
-
-      broadcastToRoom(socketData.roomId, {
-        type: 'room_updated',
-        payload: {
-          room: roomManager.getRoomState(room),
-        },
-      });
-    }
-
-    function handlePlaylistUpdate(payload: { playlist: PlaylistItem[] }) {
-      if (!socketData.roomId || !socketData.playerId) return;
-
-      const room = roomManager.getRoom(socketData.roomId);
-      if (!room) return;
-
-      if (room.hostId !== socketData.playerId) {
-        sendError('NOT_HOST', 'Nur der Host kann die Playlist ändern');
-        return;
-      }
-
-      if (room.status !== 'waiting') {
-        sendError('GAME_ALREADY_STARTED', 'Playlist kann nur vor Spielstart geändert werden');
-        return;
-      }
-
-      room.playlist = payload.playlist;
-
-      // Update gameType to first item in playlist
-      if (payload.playlist.length > 0) {
-        room.gameType = payload.playlist[0].gameType;
-      }
 
       broadcastToRoom(socketData.roomId, {
         type: 'room_updated',

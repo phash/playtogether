@@ -2,7 +2,7 @@
  * WebSocket-Nachrichten-Typen für die PlayTogether-Plattform
  */
 
-import type { RoomState, RoomSettings, PlaylistItem } from './room.js';
+import type { RoomState, RoomSettings } from './room.js';
 import type { PlayerState } from './player.js';
 import type { GameType, GameState } from './game.js';
 import type { MoodLevel, ReactionType, EquippedCosmetics, MoodyReaction } from './moody.js';
@@ -18,7 +18,6 @@ export type ClientMessage =
   | StartGameMessage
   | GameActionMessage
   | UpdateSettingsMessage
-  | PlaylistUpdateMessage
   | GameVoteMessage
   | EndSessionMessage
   | MoodyUpdateMessage
@@ -77,13 +76,6 @@ export interface UpdateSettingsMessage {
   payload: Partial<RoomSettings>;
 }
 
-export interface PlaylistUpdateMessage {
-  type: 'playlist_update';
-  payload: {
-    playlist: PlaylistItem[];
-  };
-}
-
 export interface GameVoteMessage {
   type: 'game_vote';
   payload: {
@@ -129,8 +121,6 @@ export type ServerMessage =
   | TimerTickMessage
   | AnswerResultMessage
   | AnswerConfirmedMessage
-  | IntermissionMessage
-  | PlaylistEndedMessage
   | GameResultsMessage
   | VoteStartMessage
   | VoteUpdateMessage
@@ -244,24 +234,6 @@ export interface AnswerConfirmedMessage {
   type: 'answer_confirmed';
   payload: {
     playerId: string;
-  };
-}
-
-export interface IntermissionMessage {
-  type: 'intermission';
-  payload: {
-    rankings: Array<{ playerId: string; playerName: string; score: number; rank: number }>;
-    nextGame?: { type: GameType; name: string; icon: string };
-    currentPlaylistIndex: number;
-    totalPlaylistItems: number;
-    countdownSeconds: number;
-  };
-}
-
-export interface PlaylistEndedMessage {
-  type: 'playlist_ended';
-  payload: {
-    finalRankings: Array<{ playerId: string; playerName: string; score: number; rank: number }>;
   };
 }
 

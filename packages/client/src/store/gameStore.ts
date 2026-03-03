@@ -12,7 +12,6 @@ import type {
   ServerMessage,
   GameType,
   RoomSettings,
-  PlaylistItem,
 } from '@playtogether/shared';
 
 interface GameResultsData {
@@ -72,10 +71,6 @@ interface GameStore {
   sessionEndedData: SessionEndedData | null;
   myVote: GameType | null;
 
-  // Legacy (kept for type compat)
-  intermissionData: null;
-  playlistEndedData: null;
-
   // Actions
   createRoom: (gameType: GameType, settings?: Partial<RoomSettings>) => void;
   joinRoom: (code: string) => void;
@@ -84,7 +79,6 @@ interface GameStore {
   startGame: () => void;
   sendGameAction: (action: string, data: unknown) => void;
   updateSettings: (settings: Partial<RoomSettings>) => void;
-  updatePlaylist: (playlist: PlaylistItem[]) => void;
   submitVote: (gameType: GameType) => void;
   endSession: () => void;
 }
@@ -108,8 +102,6 @@ export const useGameStore = create<GameStore>((set, get) => ({
   voteResultData: null,
   sessionEndedData: null,
   myVote: null,
-  intermissionData: null,
-  playlistEndedData: null,
 
   connect: () => {
     if (get().socket) return;
@@ -213,8 +205,6 @@ export const useGameStore = create<GameStore>((set, get) => ({
       voteResultData: null,
       sessionEndedData: null,
       myVote: null,
-      intermissionData: null,
-      playlistEndedData: null,
     });
   },
 
@@ -255,17 +245,6 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const message: ClientMessage = {
       type: 'update_settings',
       payload: settings,
-    };
-    socket.emit('message', message);
-  },
-
-  updatePlaylist: (playlist: PlaylistItem[]) => {
-    const { socket } = get();
-    if (!socket) return;
-
-    const message: ClientMessage = {
-      type: 'playlist_update',
-      payload: { playlist },
     };
     socket.emit('message', message);
   },
@@ -507,14 +486,6 @@ function handleServerMessage(
 
     case 'answer_confirmed':
       // Player answer confirmed
-      break;
-
-    case 'intermission':
-      // Legacy — no longer used
-      break;
-
-    case 'playlist_ended':
-      // Legacy — no longer used
       break;
 
     case 'error':
