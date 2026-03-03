@@ -258,6 +258,16 @@ export class VoteManager {
     this.votes.delete(playerId);
     delete this.cumulativeScores[playerId];
     delete this.playerNames[playerId];
+
+    // Check if all remaining voters have now voted
+    const totalVoters = Object.keys(this.cumulativeScores).length;
+    if (totalVoters > 0 && this.votes.size >= totalVoters && !this.resolved) {
+      if (this.voteTimer) {
+        clearTimeout(this.voteTimer);
+        this.voteTimer = null;
+      }
+      this.resolveVote();
+    }
   }
 
   /**
