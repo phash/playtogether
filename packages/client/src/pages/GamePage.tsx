@@ -51,19 +51,48 @@ export default function GamePage() {
     );
   }
 
+  const handleLeave = () => {
+    leaveRoom();
+    navigate('/');
+  };
+
+  const leaveHeader = (
+    <div style={{
+      display: 'flex',
+      justifyContent: 'flex-end',
+      padding: '0.75rem 1rem',
+    }}>
+      <button
+        onClick={handleLeave}
+        style={{
+          background: 'none',
+          border: 'none',
+          color: 'var(--text-secondary)',
+          cursor: 'pointer',
+          fontSize: '0.875rem',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '0.25rem',
+        }}
+      >
+        Verlassen ✕
+      </button>
+    </div>
+  );
+
   // Session ended - final results
   if (sessionEndedData) {
-    return <SessionEndScreen />;
+    return <div className="fade-in">{leaveHeader}<SessionEndScreen /></div>;
   }
 
   // Game results - post-game ranking with confetti
   if (gameResultsData) {
-    return <ResultsScreen />;
+    return <div className="fade-in">{leaveHeader}<ResultsScreen /></div>;
   }
 
   // Voting or vote result
   if (voteData || voteResultData) {
-    return <VoteScreen />;
+    return <div className="fade-in">{leaveHeader}<VoteScreen /></div>;
   }
 
   // Waiting for game state
@@ -79,11 +108,6 @@ export default function GamePage() {
   }
 
   const gameInfo = getGameInfo(room.gameType);
-
-  const handleLeave = () => {
-    leaveRoom();
-    navigate('/');
-  };
 
   const renderGame = () => {
     switch (room.gameType) {
