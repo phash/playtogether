@@ -28,6 +28,23 @@ interface SocketData {
 // Track active vote managers per room
 const voteManagers: Map<string, VoteManager> = new Map();
 
+// Track active timeouts per room for cleanup on session end
+const roomTimeouts: Map<string, NodeJS.Timeout[]> = new Map();
+
+function addRoomTimeout(roomId: string, timeout: NodeJS.Timeout): void {
+  const existing = roomTimeouts.get(roomId) || [];
+  existing.push(timeout);
+  roomTimeouts.set(roomId, existing);
+}
+
+function clearRoomTimeouts(roomId: string): void {
+  const timeouts = roomTimeouts.get(roomId) || [];
+  for (const t of timeouts) {
+    clearTimeout(t);
+  }
+  roomTimeouts.delete(roomId);
+}
+
 // Track disconnect timers for grace period (playerId -> timer)
 const disconnectTimers: Map<string, NodeJS.Timeout> = new Map();
 
@@ -358,7 +375,7 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
         vm.emitGameResults(data.finalScores, data.winner);
 
         // After 7 seconds, start voting
-        setTimeout(() => {
+        const resultsTimeout = setTimeout(() => {
           const currentRoom = roomManager.getRoom(roomId);
           if (!currentRoom) return;
 
@@ -376,6 +393,7 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
           roomManager.updateRoomStatus(roomId, 'voting');
           currentVm.startVoting(30);
         }, 7000);
+        addRoomTimeout(roomId, resultsTimeout);
       } else {
         // No VoteManager (shouldn't happen normally) — fallback to finished
         broadcastToRoom(roomId, {
@@ -421,6 +439,7 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
       });
 
       // Clean up
+      clearRoomTimeouts(socketData.roomId);
       gameManager.endGame(socketData.roomId);
       if (vm) {
         vm.destroy();
@@ -431,7 +450,7 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
 
     function startNextGameAfterVote(roomId: string, chosenGameType: GameType) {
       // 3 second pause to show vote result, then countdown, then start
-      setTimeout(() => {
+      const voteResultTimeout = setTimeout(() => {
         const currentRoom = roomManager.getRoom(roomId);
         if (!currentRoom) return;
 
@@ -445,7 +464,7 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
           payload: { countdown: 3 },
         });
 
-        setTimeout(() => {
+        const countdownTimeout = setTimeout(() => {
           const room = roomManager.getRoom(roomId);
           if (!room) return;
 
@@ -475,7 +494,9 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
             engine.start();
           }
         }, 3000);
+        addRoomTimeout(roomId, countdownTimeout);
       }, 3000);
+      addRoomTimeout(roomId, voteResultTimeout);
     }
 
     function handleGameAction(payload: { action: string; data: unknown }) {
