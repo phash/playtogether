@@ -97,7 +97,7 @@ export default function EntwederOderGame() {
   // Reveal phase - show results
   if ((state.phase === 'reveal' || state.votingComplete) && state.results) {
     const { percentA, percentB } = state.results;
-    const majorityA = percentA >= percentB;
+    const majorityA = percentA > percentB;
     const majorityB = percentB > percentA;
 
     return (
