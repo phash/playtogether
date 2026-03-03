@@ -16,6 +16,7 @@ export class VoteManager {
   private votes: Map<string, GameType> = new Map();
   private candidates: Array<{ type: GameType; name: string; icon: string; description: string }> = [];
   private voteTimer: NodeJS.Timeout | null = null;
+  private resolved = false;
   private onEvent: VoteEventCallback;
 
   constructor(
@@ -78,8 +79,9 @@ export class VoteManager {
    * Startet die Voting-Phase
    */
   startVoting(countdownSeconds: number = 30): void {
+    this.resolved = false;
+    this.votes = new Map();
     const playerCount = Object.keys(this.cumulativeScores).length;
-    this.votes.clear();
 
     // Filter candidates by player count and exclude last played game
     let candidates = AVAILABLE_GAMES.filter((game) => {
@@ -158,6 +160,9 @@ export class VoteManager {
    * Wertet Voting aus und sendet Ergebnis
    */
   resolveVote(): void {
+    if (this.resolved) return;
+    this.resolved = true;
+
     if (this.voteTimer) {
       clearTimeout(this.voteTimer);
       this.voteTimer = null;
