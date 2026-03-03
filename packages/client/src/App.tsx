@@ -5,6 +5,7 @@ import HomePage from './pages/HomePage';
 import LobbyPage from './pages/LobbyPage';
 import GamePage from './pages/GamePage';
 import ConnectionBanner from './components/ConnectionBanner';
+import ErrorToast from './components/ErrorToast';
 
 export default function App() {
   const connect = useGameStore((state) => state.connect);
@@ -21,6 +22,7 @@ export default function App() {
         <Route path="/lobby/:code" element={<LobbyPage />} />
         <Route path="/game/:code" element={<GamePage />} />
       </Routes>
+      <ErrorToast />
     </div>
   );
 }

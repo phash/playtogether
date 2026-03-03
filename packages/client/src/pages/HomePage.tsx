@@ -14,8 +14,6 @@ export default function HomePage() {
     playerName,
     setPlayerName,
     room,
-    error,
-    clearError,
     createRoom,
     joinRoom,
   } = useGameStore();
@@ -42,14 +40,6 @@ export default function HomePage() {
       navigate(`/lobby/${room.code}`);
     }
   }, [room, navigate]);
-
-  // Fehler nach 3 Sekunden ausblenden
-  useEffect(() => {
-    if (error) {
-      const timer = setTimeout(clearError, 3000);
-      return () => clearTimeout(timer);
-    }
-  }, [error, clearError]);
 
   const handleNameSubmit = () => {
     if (localName.trim()) {
@@ -96,19 +86,6 @@ export default function HomePage() {
         <h1 style={{ fontSize: '2rem', marginBottom: '0.5rem' }}>PlayTogether</h1>
         <p className="text-secondary">Spiele mit Freunden!</p>
       </div>
-
-      {/* Error */}
-      {error && (
-        <div
-          className="card"
-          style={{
-            background: 'rgba(239, 68, 68, 0.2)',
-            borderLeft: '4px solid var(--error)',
-          }}
-        >
-          {error}
-        </div>
-      )}
 
       {/* Name Input */}
       {!playerName && (
