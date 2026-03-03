@@ -30,6 +30,7 @@ export class QuizChampEngine extends BaseGameEngine {
   private questionStartTime: number = 0;
   private streaks: Map<string, number> = new Map(); // playerId -> consecutive correct
   private answerResults: Map<string, { correct: boolean; points: number }> = new Map();
+  private answerTimestamps: Map<string, number> = new Map();
 
   constructor(config: GameEngineConfig, onEvent: GameEventCallback) {
     super(config, onEvent);
@@ -63,6 +64,7 @@ export class QuizChampEngine extends BaseGameEngine {
     // Antworten und Ergebnisse zurücksetzen
     this.playerAnswers.clear();
     this.answerResults.clear();
+    this.answerTimestamps.clear();
 
     for (const playerId of this.playerIds) {
       this.playerAnswers.set(playerId, null);
@@ -91,6 +93,7 @@ export class QuizChampEngine extends BaseGameEngine {
     if (answerIndex < 0 || answerIndex > 3) return;
 
     this.playerAnswers.set(playerId, answerIndex);
+    this.answerTimestamps.set(playerId, Date.now());
 
     // Bestätigung senden
     this.emit('answer_confirmed', {
@@ -137,8 +140,9 @@ export class QuizChampEngine extends BaseGameEngine {
         const currentStreak = (this.streaks.get(playerId) || 0) + 1;
         this.streaks.set(playerId, currentStreak);
 
-        // Basispunkte mit Speed-Bonus
-        const answerTimeMs = Date.now() - this.questionStartTime;
+        // Basispunkte mit Speed-Bonus (per-player answer time)
+        const playerAnswerTime = this.answerTimestamps.get(playerId) || Date.now();
+        const answerTimeMs = playerAnswerTime - this.questionStartTime;
         const timeLeftMs = Math.max(0, maxTimeMs - answerTimeMs);
         let points = this.calculateSpeedScore(100, timeLeftMs, maxTimeMs);
 
