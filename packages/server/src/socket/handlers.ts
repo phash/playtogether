@@ -264,6 +264,11 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
         return;
       }
 
+      if (room.status !== 'waiting' && room.status !== 'voting') {
+        sendError('GAME_ALREADY_STARTED', 'Das Spiel wurde bereits gestartet');
+        return;
+      }
+
       roomManager.updateRoomStatus(socketData.roomId, 'starting');
 
       broadcastToRoom(socketData.roomId, {
