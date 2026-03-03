@@ -24,6 +24,9 @@ interface SocketData {
   cosmetics?: EquippedCosmetics;
 }
 
+// Games available for voting (release candidates only)
+const RELEASE_GAMES: GameType[] = ['quiz_champ', 'entweder_oder', 'rock_paper_scissors'];
+
 // Track active vote managers per room
 const voteManagers: Map<string, VoteManager> = new Map();
 
@@ -382,12 +385,12 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
           if (currentRoom.players.size <= 1) {
             // Auto-pick a random game
             roomManager.updateRoomStatus(roomId, 'voting');
-            currentVm.startVoting(1); // Resolve almost immediately
+            currentVm.startVoting(1, RELEASE_GAMES); // Resolve almost immediately
             return;
           }
 
           roomManager.updateRoomStatus(roomId, 'voting');
-          currentVm.startVoting(30);
+          currentVm.startVoting(30, RELEASE_GAMES);
         }, 7000);
         addRoomTimeout(roomId, resultsTimeout);
       } else {

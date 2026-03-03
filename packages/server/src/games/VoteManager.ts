@@ -78,13 +78,17 @@ export class VoteManager {
   /**
    * Startet die Voting-Phase
    */
-  startVoting(countdownSeconds: number = 30): void {
+  startVoting(countdownSeconds: number = 30, allowedTypes?: GameType[]): void {
     this.resolved = false;
     this.votes = new Map();
     const playerCount = Object.keys(this.cumulativeScores).length;
 
+    const gamePool = allowedTypes
+      ? AVAILABLE_GAMES.filter((g) => allowedTypes.includes(g.type))
+      : AVAILABLE_GAMES;
+
     // Filter candidates by player count and exclude last played game
-    let candidates = AVAILABLE_GAMES.filter((game) => {
+    let candidates = gamePool.filter((game) => {
       if (game.type === this.lastPlayedGame) return false;
       if (playerCount < game.minPlayers) return false;
       if (playerCount > game.maxPlayers) return false;
@@ -93,7 +97,7 @@ export class VoteManager {
 
     // If no candidates (e.g. only 1 game fits), allow last played
     if (candidates.length === 0) {
-      candidates = AVAILABLE_GAMES.filter((game) => {
+      candidates = gamePool.filter((game) => {
         if (playerCount < game.minPlayers) return false;
         if (playerCount > game.maxPlayers) return false;
         return true;
