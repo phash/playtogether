@@ -4,6 +4,7 @@ import { useGameStore } from './store/gameStore';
 import HomePage from './pages/HomePage';
 import LobbyPage from './pages/LobbyPage';
 import GamePage from './pages/GamePage';
+import ConnectionBanner from './components/ConnectionBanner';
 
 export default function App() {
   const connect = useGameStore((state) => state.connect);
@@ -14,6 +15,7 @@ export default function App() {
 
   return (
     <div className="app">
+      <ConnectionBanner />
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/lobby/:code" element={<LobbyPage />} />
