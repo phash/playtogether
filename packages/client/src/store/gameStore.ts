@@ -62,6 +62,7 @@ interface GameStore {
   // Game
   gameState: GameState | null;
   countdown: number | null;
+  countdownInterval: ReturnType<typeof setInterval> | null;
   timerValue: number | null;
 
   // Voting system
@@ -100,6 +101,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   error: null,
   gameState: null,
   countdown: null,
+  countdownInterval: null,
   timerValue: null,
   gameResultsData: null,
   voteData: null,
@@ -195,6 +197,9 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const { socket } = get();
     if (!socket) return;
 
+    const interval = get().countdownInterval;
+    if (interval) clearInterval(interval);
+
     const message: ClientMessage = { type: 'leave_room' };
     socket.emit('message', message);
     set({
@@ -202,6 +207,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       playerId: null,
       gameState: null,
       timerValue: null,
+      countdownInterval: null,
       gameResultsData: null,
       voteData: null,
       voteResultData: null,
@@ -377,26 +383,31 @@ function handleServerMessage(
       break;
     }
 
-    case 'game_starting':
+    case 'game_starting': {
+      const existingInterval = get().countdownInterval;
+      if (existingInterval) clearInterval(existingInterval);
+
+      const countdown = message.payload.countdown;
+      const interval = setInterval(() => {
+        const current = get().countdown;
+        if (current && current > 1) {
+          set({ countdown: current - 1 });
+        } else {
+          clearInterval(interval);
+          set({ countdown: null, countdownInterval: null });
+        }
+      }, 1000);
+
       set({
-        countdown: message.payload.countdown,
+        countdown,
+        countdownInterval: interval,
         gameResultsData: null,
         voteData: null,
         voteResultData: null,
         myVote: null,
       });
-      {
-        const countdownInterval = setInterval(() => {
-          const current = get().countdown;
-          if (current && current > 1) {
-            set({ countdown: current - 1 });
-          } else {
-            clearInterval(countdownInterval);
-            set({ countdown: null });
-          }
-        }, 1000);
-      }
       break;
+    }
 
     case 'game_state':
       set({ gameState: message.payload.state, countdown: null, gameResultsData: null });
