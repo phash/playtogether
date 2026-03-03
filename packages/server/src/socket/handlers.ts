@@ -651,6 +651,17 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
             }
           }
         }
+
+        // Re-send game state if game is actively running
+        if (room.status === 'playing') {
+          const gameState = gameManager.getGameState(room.id);
+          if (gameState) {
+            send({
+              type: 'game_state',
+              payload: { state: gameState },
+            });
+          }
+        }
       } catch (error) {
         sendError('RECONNECT_FAILED', (error as Error).message);
       }
