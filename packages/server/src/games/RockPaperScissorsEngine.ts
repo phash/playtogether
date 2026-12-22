@@ -93,24 +93,33 @@ export class RockPaperScissorsEngine extends BaseGameEngine {
     this.makeChoice(match, playerId, choice);
   }
 
-  getState(): RockPaperScissorsGameState {
-    // Wahlen verbergen, bis beide gewaehlt haben
-    const safeMatches = this.matches.map((match) => {
-      const bothChosen =
-        match.choices[match.player1] !== null &&
-        match.choices[match.player2] !== null;
+  getStateFor(playerId: string): RockPaperScissorsGameState {
+    const state = this.getState();
+    const match = this.matches[this.currentMatchIndex];
+    if (match && playerId in match.choices) {
+      state.matches[this.currentMatchIndex] = {
+        ...state.matches[this.currentMatchIndex],
+        choices: {
+          ...state.matches[this.currentMatchIndex].choices,
+          [playerId]: match.choices[playerId],
+        },
+      };
+    }
+    return state;
+  }
 
-      if (bothChosen || match.finished) {
+  getState(): RockPaperScissorsGameState {
+    // Bis zur Auflösung zeigt 'hidden' nur, dass jemand gewaehlt hat
+    const safeMatches = this.matches.map((match, index) => {
+      if (this.phase !== 'active' || index !== this.currentMatchIndex || match.finished) {
         return match;
       }
 
-      // Wahlen verbergen
       return {
         ...match,
-        choices: {
-          [match.player1]: match.choices[match.player1] !== null ? ('hidden' as unknown as RPSChoice) : null,
-          [match.player2]: match.choices[match.player2] !== null ? ('hidden' as unknown as RPSChoice) : null,
-        },
+        choices: Object.fromEntries(
+          Object.entries(match.choices).map(([id, choice]) => [id, choice && ('hidden' as const)])
+        ),
       };
     });
 
@@ -120,6 +129,7 @@ export class RockPaperScissorsEngine extends BaseGameEngine {
       totalRounds: this.bestOf,
       phase: this.phase,
       timeRemaining: this.settings.timePerRound,
+      timeLimit: this.settings.timePerRound,
       scores: this.getScoresObject(),
       matches: safeMatches,
       currentMatchIndex: this.currentMatchIndex,
@@ -129,6 +139,36 @@ export class RockPaperScissorsEngine extends BaseGameEngine {
       bestOf: this.bestOf,
       bye: this.byePlayer,
     };
+  }
+
+  protected onPlayerRemoved(playerId: string): void {
+    let currentMatchAffected = false;
+
+    this.matches.forEach((match, index) => {
+      if (index < this.currentMatchIndex) return;
+      if (match.player1 !== playerId && match.player2 !== playerId) return;
+
+      const opponent = match.player1 === playerId ? match.player2 : match.player1;
+      const wasFinished = match.finished;
+      match.finished = true;
+      match.winner = this.playerIds.includes(opponent) ? opponent : null;
+
+      if (index === this.currentMatchIndex) {
+        currentMatchAffected = true;
+        if (!wasFinished) this.addScore(opponent, 100);
+      } else if (!wasFinished) {
+        this.addScore(opponent, 25); // Kampflos weiter, wie ein Freilos
+      }
+    });
+
+    if (currentMatchAffected) {
+      this.clearAllTimers();
+      this.phase = 'reveal';
+      this.emitGameState();
+      this.startTimer(() => this.advanceToNextMatch(), 2000);
+    } else {
+      this.emitGameState();
+    }
   }
 
   // ---- Private Methoden ----
@@ -150,6 +190,7 @@ export class RockPaperScissorsEngine extends BaseGameEngine {
   }
 
   private startTournamentRound(): void {
+    this.phase = 'active';
     this.matches = [];
     this.currentMatchIndex = 0;
 
@@ -218,10 +259,11 @@ export class RockPaperScissorsEngine extends BaseGameEngine {
   }
 
   private resolveRound(match: RPSMatch): void {
-    const choice1 = match.choices[match.player1]!;
-    const choice2 = match.choices[match.player2]!;
+    const choice1 = match.choices[match.player1] as RPSChoice;
+    const choice2 = match.choices[match.player2] as RPSChoice;
 
     const result = getWinner(choice1, choice2);
+    this.phase = 'reveal';
 
     this.emit('round_result', {
       matchIndex: this.currentMatchIndex,
@@ -236,12 +278,8 @@ export class RockPaperScissorsEngine extends BaseGameEngine {
       // Unentschieden: Runde wiederholen
       this.emitGameState();
       this.startTimer(() => {
-        // Wahlen zuruecksetzen
-        match.choices[match.player1] = null;
-        match.choices[match.player2] = null;
         // Runde wird nicht erhoeht bei draw
-        this.emitGameState();
-        this.startChoiceTimer();
+        this.startNextChoice(match);
       }, 2000);
       return;
     }
@@ -274,16 +312,21 @@ export class RockPaperScissorsEngine extends BaseGameEngine {
       }, 2500);
     } else {
       // Naechste Runde im Match
-      match.round++;
       this.emitGameState();
 
       this.startTimer(() => {
-        match.choices[match.player1] = null;
-        match.choices[match.player2] = null;
-        this.emitGameState();
-        this.startChoiceTimer();
+        match.round++;
+        this.startNextChoice(match);
       }, 2000);
     }
+  }
+
+  private startNextChoice(match: RPSMatch): void {
+    match.choices[match.player1] = null;
+    match.choices[match.player2] = null;
+    this.phase = 'active';
+    this.emitGameState();
+    this.startChoiceTimer();
   }
 
   private advanceToNextMatch(): void {
@@ -297,10 +340,14 @@ export class RockPaperScissorsEngine extends BaseGameEngine {
       }
     }
 
-    this.currentMatchIndex++;
+    // Durch Weggang bereits entschiedene Matches überspringen
+    do {
+      this.currentMatchIndex++;
+    } while (this.matches[this.currentMatchIndex]?.finished);
 
     if (this.currentMatchIndex < this.matches.length) {
       // Naechstes Match
+      this.phase = 'active';
       this.emitGameState();
       this.startChoiceTimer();
     } else {
@@ -345,7 +392,7 @@ export class RockPaperScissorsEngine extends BaseGameEngine {
       }
     }
 
-    return winners;
+    return winners.filter((id) => this.playerIds.includes(id));
   }
 
   private startChoiceTimer(): void {

@@ -42,7 +42,7 @@ class SocketClient @Inject constructor() {
 
     // Store last room info for auto-reconnect
     var lastRoomCode: String? = null
-    var lastPlayerName: String? = null
+    var lastReconnectToken: String? = null
 
     // Track if this is a reconnection (not first connect)
     private var hasConnectedBefore = false
@@ -89,10 +89,10 @@ class SocketClient @Inject constructor() {
                     // Auto-reconnect to last room (works for both socket reconnects
                     // and fresh connects after process death if room info was restored)
                     val code = lastRoomCode
-                    val name = lastPlayerName
-                    if (code != null && name != null) {
-                        Log.d(TAG, ">>> Auto-reconnecting to room $code as $name")
-                        reconnect(code, name)
+                    val token = lastReconnectToken
+                    if (code != null && token != null) {
+                        Log.d(TAG, ">>> Auto-reconnecting to room $code")
+                        reconnect(code, token)
                     }
                     hasConnectedBefore = true
                 }
@@ -208,10 +208,10 @@ class SocketClient @Inject constructor() {
     /**
      * Reconnect zu einem bestehenden Raum
      */
-    fun reconnect(code: String, playerName: String) {
+    fun reconnect(code: String, reconnectToken: String) {
         send("reconnect", JSONObject().apply {
             put("code", code)
-            put("playerName", playerName)
+            put("reconnectToken", reconnectToken)
         })
     }
 

@@ -5,7 +5,7 @@
 import { Server, Socket } from 'socket.io';
 import { RoomManager } from '../rooms/RoomManager.js';
 import { gameManager } from '../games/GameManager.js';
-import { VoteManager } from '../games/VoteManager.js';
+import { SessionManager } from '../rooms/SessionManager.js';
 import type {
   ClientMessage,
   ServerMessage,
@@ -13,10 +13,9 @@ import type {
   EquippedCosmetics,
   ReactionType,
   MoodyReaction,
-  PlaylistItem,
   GameType,
 } from '@playtogether/shared';
-import { generateId, getGameInfo } from '@playtogether/shared';
+import { generateId } from '@playtogether/shared';
 
 interface SocketData {
   playerId?: string;
@@ -24,9 +23,6 @@ interface SocketData {
   mood?: MoodLevel;
   cosmetics?: EquippedCosmetics;
 }
-
-// Track active vote managers per room
-const voteManagers: Map<string, VoteManager> = new Map();
 
 // Track disconnect timers for grace period (playerId -> timer)
 const disconnectTimers: Map<string, NodeJS.Timeout> = new Map();
@@ -37,7 +33,20 @@ const disconnectedPlayers: Map<string, { roomId: string; roomCode: string; playe
 // Grace period before removing a disconnected player (30 seconds)
 const DISCONNECT_GRACE_PERIOD_MS = 30_000;
 
+// Verbundener Socket je Spieler: playerId -> löst den Socket vom Spieler
+const connections: Map<string, () => void> = new Map();
+
 export function setupSocketHandlers(io: Server, roomManager: RoomManager): void {
+  const broadcastToRoom = (roomId: string, message: ServerMessage) => {
+    io.to(roomId).emit('message', message);
+  };
+  // Jeder Spieler hat einen eigenen Socket.io-Raum für persönliche Nachrichten
+  const playerChannel = (playerId: string) => `player:${playerId}`;
+  const sendToPlayer = (playerId: string, message: ServerMessage) => {
+    io.to(playerChannel(playerId)).emit('message', message);
+  };
+  const sessions = new SessionManager(roomManager, gameManager, broadcastToRoom, sendToPlayer);
+
   io.on('connection', (socket: Socket) => {
     console.log(`🔌 Neue Verbindung: ${socket.id}`);
 
@@ -51,8 +60,30 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
       send({ type: 'error', payload: { code, message } });
     };
 
-    const broadcastToRoom = (roomId: string, message: ServerMessage) => {
-      io.to(roomId).emit('message', message);
+    const attach = (roomId: string, playerId: string) => {
+      // Ein Socket gehört immer nur zu einem Spieler
+      handleLeaveRoom();
+      socketData.playerId = playerId;
+      socketData.roomId = roomId;
+      socket.join([roomId, playerChannel(playerId)]);
+      connections.set(playerId, takeOver);
+    };
+
+    /** Löst diesen Socket vom Spieler, ohne dass der Spieler den Raum verlässt */
+    const detach = () => {
+      const { playerId, roomId } = socketData;
+      if (!playerId || !roomId) return;
+      socketData.playerId = undefined;
+      socketData.roomId = undefined;
+      socket.leave(playerChannel(playerId));
+      socket.leave(roomId);
+      connections.delete(playerId);
+    };
+
+    /** Derselbe Spieler hat sich über einen anderen Socket verbunden */
+    const takeOver = () => {
+      detach();
+      sendError('SESSION_TAKEN', 'Du spielst in einem anderen Fenster weiter');
     };
 
     socket.on('message', (message: ClientMessage) => {
@@ -87,9 +118,6 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
         case 'update_settings':
           handleUpdateSettings(message.payload);
           break;
-        case 'playlist_update':
-          handlePlaylistUpdate(message.payload);
-          break;
         case 'game_vote':
           handleGameVote(message.payload);
           break;
@@ -122,16 +150,14 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
           payload.settings
         );
 
-        socketData.playerId = playerId;
-        socketData.roomId = room.id;
-
-        socket.join(room.id);
+        attach(room.id, playerId);
 
         send({
           type: 'room_created',
           payload: {
             room: roomManager.getRoomState(room),
             playerId,
+            reconnectToken: room.players.get(playerId)!.reconnectToken,
           },
         });
       } catch (error) {
@@ -153,16 +179,14 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
 
         const { room, playerId } = result;
 
-        socketData.playerId = playerId;
-        socketData.roomId = room.id;
-
-        socket.join(room.id);
+        attach(room.id, playerId);
 
         send({
           type: 'room_joined',
           payload: {
             room: roomManager.getRoomState(room),
             playerId,
+            reconnectToken: room.players.get(playerId)!.reconnectToken,
           },
         });
 
@@ -170,14 +194,7 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
         socket.to(room.id).emit('message', {
           type: 'player_joined',
           payload: {
-            player: {
-              id: player.id,
-              name: player.name,
-              avatarColor: player.avatarColor,
-              isHost: player.isHost,
-              score: player.score,
-              isReady: player.isReady,
-            },
+            player: roomManager.getPlayerState(player),
           },
         });
       } catch (error) {
@@ -196,29 +213,9 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
       }
       disconnectedPlayers.delete(socketData.playerId);
 
-      const roomId = socketData.roomId;
-      const result = roomManager.leaveRoom(socketData.playerId);
-
-      if (result) {
-        broadcastToRoom(roomId, {
-          type: 'player_left',
-          payload: {
-            playerId: socketData.playerId,
-            newHostId: result.newHostId,
-          },
-        });
-      } else {
-        gameManager.endGame(roomId);
-        const vm = voteManagers.get(roomId);
-        if (vm) {
-          vm.destroy();
-          voteManagers.delete(roomId);
-        }
-      }
-
-      socket.leave(roomId);
-      socketData.playerId = undefined;
-      socketData.roomId = undefined;
+      const { playerId, roomId } = socketData;
+      detach();
+      sessions.removePlayer(roomId, playerId);
     }
 
     function handleSetReady(payload: { ready: boolean }) {
@@ -236,14 +233,7 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
       broadcastToRoom(socketData.roomId, {
         type: 'player_updated',
         payload: {
-          player: {
-            id: player.id,
-            name: player.name,
-            avatarColor: player.avatarColor,
-            isHost: player.isHost,
-            score: player.score,
-            isReady: player.isReady,
-          },
+          player: roomManager.getPlayerState(player),
         },
       });
     }
@@ -267,130 +257,18 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
         return;
       }
 
-      roomManager.updateRoomStatus(socketData.roomId, 'starting');
-
-      broadcastToRoom(socketData.roomId, {
-        type: 'game_starting',
-        payload: { countdown: 3 },
-      });
-
-      const roomId = socketData.roomId;
-
-      setTimeout(() => {
-        if (!roomId) return;
-        const currentRoom = roomManager.getRoom(roomId);
-        if (!currentRoom) return;
-
-        roomManager.updateRoomStatus(roomId, 'playing');
-
-        // Set up VoteManager for session scoring
-        const playerNames: Record<string, string> = {};
-        for (const [id, player] of currentRoom.players) {
-          playerNames[id] = player.name;
-        }
-        const vm = new VoteManager(
-          roomId,
-          [...currentRoom.players.keys()],
-          playerNames,
-          (event, data) => {
-            broadcastToRoom(roomId, { type: event as any, payload: data as any });
-            // When vote_result is emitted, start the next game after a short delay
-            if (event === 'vote_result') {
-              const voteResult = data as { chosenGame: { type: GameType; name: string; icon: string } };
-              startNextGameAfterVote(roomId, voteResult.chosenGame.type);
-            }
-          }
-        );
-        voteManagers.set(roomId, vm);
-
-        const onGameEvent = (event: string, data: unknown) => {
-          if (event === 'game_ended') {
-            handleGameEnded(roomId, data as { finalScores: Record<string, number>; winner: string });
-          } else {
-            broadcastToRoom(roomId, {
-              type: event as any,
-              payload: data as any,
-            });
-          }
-        };
-
-        // Start the first game from playlist or room gameType
-        const firstItem = currentRoom.playlist[0];
-        if (firstItem) {
-          vm.setLastPlayedGame(firstItem.gameType);
-          const engine = gameManager.createGameWithSettings(
-            roomId,
-            firstItem.gameType,
-            [...currentRoom.players.keys()],
-            { roundCount: firstItem.roundCount, timePerRound: firstItem.timePerRound },
-            onGameEvent
-          );
-          if (engine) {
-            engine.start();
-          }
-        } else {
-          // Fallback: use room's gameType
-          vm.setLastPlayedGame(currentRoom.gameType);
-          const engine = gameManager.createGame(currentRoom, onGameEvent);
-          if (engine) {
-            engine.start();
-          }
-        }
-      }, 3000);
-    }
-
-    function handleGameEnded(roomId: string, data: { finalScores: Record<string, number>; winner: string }) {
-      const vm = voteManagers.get(roomId);
-
-      // End the game engine
-      gameManager.endGame(roomId);
-
-      if (vm) {
-        // Add scores to cumulative
-        vm.addGameScores(data.finalScores);
-
-        // Switch to results phase
-        roomManager.updateRoomStatus(roomId, 'results');
-
-        // Send game_results with cumulative rankings
-        vm.emitGameResults(data.finalScores, data.winner);
-
-        // After 7 seconds, start voting
-        setTimeout(() => {
-          const currentRoom = roomManager.getRoom(roomId);
-          if (!currentRoom) return;
-
-          const currentVm = voteManagers.get(roomId);
-          if (!currentVm) return;
-
-          // Check if only 1 player — skip voting, pick random game
-          if (currentRoom.players.size <= 1) {
-            // Auto-pick a random game
-            roomManager.updateRoomStatus(roomId, 'voting');
-            currentVm.startVoting(1); // Resolve almost immediately
-            return;
-          }
-
-          roomManager.updateRoomStatus(roomId, 'voting');
-          currentVm.startVoting(30);
-        }, 7000);
-      } else {
-        // No VoteManager (shouldn't happen normally) — fallback to finished
-        broadcastToRoom(roomId, {
-          type: 'game_ended',
-          payload: data,
-        });
-        roomManager.updateRoomStatus(roomId, 'finished');
+      if (room.status !== 'waiting') {
+        sendError('GAME_ALREADY_STARTED', 'Das Spiel wurde bereits gestartet');
+        return;
       }
+
+      sessions.start(room);
     }
 
     function handleGameVote(payload: { gameType: GameType }) {
       if (!socketData.roomId || !socketData.playerId) return;
 
-      const vm = voteManagers.get(socketData.roomId);
-      if (!vm) return;
-
-      vm.castVote(socketData.playerId, payload.gameType);
+      sessions.vote(socketData.roomId, socketData.playerId, payload.gameType);
     }
 
     function handleEndSession() {
@@ -405,75 +283,7 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
         return;
       }
 
-      const vm = voteManagers.get(socketData.roomId);
-      const rankings = vm ? vm.getRankings() : [];
-      const gamesPlayed = vm ? vm.getGamesPlayed() : 0;
-
-      // Send session_ended to all players
-      broadcastToRoom(socketData.roomId, {
-        type: 'session_ended',
-        payload: {
-          finalRankings: rankings,
-          gamesPlayed,
-        },
-      });
-
-      // Clean up
-      gameManager.endGame(socketData.roomId);
-      if (vm) {
-        vm.destroy();
-        voteManagers.delete(socketData.roomId);
-      }
-      roomManager.updateRoomStatus(socketData.roomId, 'finished');
-    }
-
-    function startNextGameAfterVote(roomId: string, chosenGameType: GameType) {
-      // 3 second pause to show vote result, then countdown, then start
-      setTimeout(() => {
-        const currentRoom = roomManager.getRoom(roomId);
-        if (!currentRoom) return;
-
-        const vm = voteManagers.get(roomId);
-        if (!vm) return;
-
-        roomManager.updateRoomStatus(roomId, 'starting');
-
-        broadcastToRoom(roomId, {
-          type: 'game_starting',
-          payload: { countdown: 3 },
-        });
-
-        setTimeout(() => {
-          const room = roomManager.getRoom(roomId);
-          if (!room) return;
-
-          roomManager.updateRoomStatus(roomId, 'playing');
-          room.gameType = chosenGameType;
-
-          const gameInfo = getGameInfo(chosenGameType);
-          const onGameEvent = (event: string, eventData: unknown) => {
-            if (event === 'game_ended') {
-              handleGameEnded(roomId, eventData as { finalScores: Record<string, number>; winner: string });
-            } else {
-              broadcastToRoom(roomId, { type: event as any, payload: eventData as any });
-            }
-          };
-
-          const engine = gameManager.createGameWithSettings(
-            roomId,
-            chosenGameType,
-            [...room.players.keys()],
-            {
-              roundCount: gameInfo?.defaultRounds || 5,
-              timePerRound: gameInfo?.defaultTime || 30,
-            },
-            onGameEvent
-          );
-          if (engine) {
-            engine.start();
-          }
-        }, 3000);
-      }, 3000);
+      sessions.end(socketData.roomId);
     }
 
     function handleGameAction(payload: { action: string; data: unknown }) {
@@ -504,38 +314,7 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
         return;
       }
 
-      room.settings = { ...room.settings, ...payload };
-
-      broadcastToRoom(socketData.roomId, {
-        type: 'room_updated',
-        payload: {
-          room: roomManager.getRoomState(room),
-        },
-      });
-    }
-
-    function handlePlaylistUpdate(payload: { playlist: PlaylistItem[] }) {
-      if (!socketData.roomId || !socketData.playerId) return;
-
-      const room = roomManager.getRoom(socketData.roomId);
-      if (!room) return;
-
-      if (room.hostId !== socketData.playerId) {
-        sendError('NOT_HOST', 'Nur der Host kann die Playlist ändern');
-        return;
-      }
-
-      if (room.status !== 'waiting') {
-        sendError('GAME_ALREADY_STARTED', 'Playlist kann nur vor Spielstart geändert werden');
-        return;
-      }
-
-      room.playlist = payload.playlist;
-
-      // Update gameType to first item in playlist
-      if (payload.playlist.length > 0) {
-        room.gameType = payload.playlist[0].gameType;
-      }
+      roomManager.updateSettings(room, payload);
 
       broadcastToRoom(socketData.roomId, {
         type: 'room_updated',
@@ -549,7 +328,7 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
     // RECONNECT HANDLER
     // ============================================
 
-    function handleReconnect(payload: { code: string; playerName: string }) {
+    function handleReconnect(payload: { code: string; reconnectToken: string }) {
       try {
         const room = roomManager.getRoomByCode(payload.code.toUpperCase());
         if (!room) {
@@ -557,17 +336,13 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
           return;
         }
 
-        // Find disconnected player by name in this room
-        let reconnectedPlayerId: string | null = null;
-        for (const [pid, player] of room.players) {
-          if (player.name.toLowerCase() === payload.playerName.toLowerCase() && !player.isConnected) {
-            reconnectedPlayerId = pid;
-            break;
-          }
-        }
+        // Nur das Token weist den Spieler aus, Name und Code kennt der ganze Raum.
+        // Es gilt auch, wenn der alte Socket noch als verbunden gilt.
+        const reconnectedPlayerId = [...room.players.values()].find(
+          (player) => player.reconnectToken === payload.reconnectToken
+        )?.id;
 
         if (!reconnectedPlayerId) {
-          // No disconnected player found with this name - treat as normal join
           sendError('RECONNECT_FAILED', 'Kein getrennter Spieler gefunden');
           return;
         }
@@ -584,10 +359,10 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
         const player = room.players.get(reconnectedPlayerId)!;
         player.isConnected = true;
 
-        socketData.playerId = reconnectedPlayerId;
-        socketData.roomId = room.id;
-
-        socket.join(room.id);
+        if (socketData.playerId !== reconnectedPlayerId) {
+          connections.get(reconnectedPlayerId)?.();
+          attach(room.id, reconnectedPlayerId);
+        }
 
         console.log(`🔄 ${player.name} hat sich in Raum ${room.code} wiederverbunden`);
 
@@ -596,6 +371,7 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
           payload: {
             room: roomManager.getRoomState(room),
             playerId: reconnectedPlayerId,
+            reconnectToken: player.reconnectToken,
           },
         });
 
@@ -608,26 +384,8 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
           },
         });
 
-        // Re-send voting state if in voting phase
-        if (room.status === 'voting') {
-          const vm = voteManagers.get(room.id);
-          if (vm) {
-            const candidates = vm.getCandidates();
-            if (candidates.length > 0) {
-              send({
-                type: 'vote_start',
-                payload: {
-                  candidates,
-                  countdownSeconds: 30, // Approximate remaining
-                },
-              });
-              send({
-                type: 'vote_update',
-                payload: vm.getVoteUpdate(),
-              });
-            }
-          }
-        }
+        // Aktuellen Bildschirm wiederherstellen
+        sessions.resume(room, reconnectedPlayerId).forEach(send);
       } catch (error) {
         sendError('RECONNECT_FAILED', (error as Error).message);
       }
@@ -684,6 +442,7 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
 
           const playerId = socketData.playerId;
           const roomId = socketData.roomId;
+          connections.delete(playerId);
 
           // Store reconnection info
           disconnectedPlayers.set(playerId, {
@@ -703,14 +462,6 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
             },
           });
 
-          // If in voting phase, remove their vote and recheck
-          if (room.status === 'voting') {
-            const vm = voteManagers.get(roomId);
-            if (vm) {
-              // Vote is removed when player is fully removed (after grace period)
-            }
-          }
-
           // Start grace period timer
           const timer = setTimeout(() => {
             disconnectTimers.delete(playerId);
@@ -721,31 +472,7 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
             const currentPlayer = currentRoom?.players.get(playerId);
             if (currentPlayer && !currentPlayer.isConnected) {
               console.log(`⌛ Grace Period abgelaufen für ${currentPlayer.name} in Raum ${currentRoom!.code}`);
-              const result = roomManager.leaveRoom(playerId);
-
-              if (result) {
-                broadcastToRoom(roomId, {
-                  type: 'player_left',
-                  payload: {
-                    playerId,
-                    newHostId: result.newHostId,
-                  },
-                });
-
-                // Remove from VoteManager
-                const vm = voteManagers.get(roomId);
-                if (vm) {
-                  vm.removePlayer(playerId);
-                }
-              } else {
-                // Room was deleted (no players left)
-                gameManager.endGame(roomId);
-                const vm = voteManagers.get(roomId);
-                if (vm) {
-                  vm.destroy();
-                  voteManagers.delete(roomId);
-                }
-              }
+              sessions.removePlayer(roomId, playerId);
             }
           }, DISCONNECT_GRACE_PERIOD_MS);
 

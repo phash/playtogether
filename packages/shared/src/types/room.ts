@@ -5,9 +5,9 @@
 import type { Player, PlayerState } from './player.js';
 import type { GameType, GameState } from './game.js';
 
-export type RoomStatus = 'waiting' | 'starting' | 'playing' | 'results' | 'voting' | 'intermission' | 'finished';
+export type RoomStatus = 'waiting' | 'starting' | 'playing' | 'results' | 'voting' | 'finished';
 
-// Playlist-Item für mehrere Spiele hintereinander
+// Playlist-Item für mehrere Spiele hintereinander (nur noch vom PlaylistManager genutzt)
 export interface PlaylistItem {
   gameType: GameType;
   roundCount: number;
@@ -26,8 +26,6 @@ export interface Room {
   createdAt: number;
   settings: RoomSettings;
   gameState?: GameState;
-  playlist: PlaylistItem[];
-  currentPlaylistIndex: number;
 }
 
 export interface RoomSettings {
@@ -54,8 +52,6 @@ export interface RoomState {
   maxPlayers: number;
   minPlayers: number;
   settings: RoomSettings;
-  playlist: PlaylistItem[];
-  currentPlaylistIndex: number;
 }
 
 export interface RoomCreate {

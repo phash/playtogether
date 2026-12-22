@@ -66,6 +66,12 @@ export class ReactionTestEngine extends BaseGameEngine {
       this.phase = 'active';
       this.emitGameState();
 
+      // Alle zu früh getippt: niemand mehr da, auf den man warten müsste
+      if (this.allReacted()) {
+        this.finishRound();
+        return;
+      }
+
       // 5 second window to react
       this.roundEndTimer = this.startTimer(() => {
         this.finishRound();
@@ -99,6 +105,18 @@ export class ReactionTestEngine extends BaseGameEngine {
     if (this.allReacted()) {
       this.clearAllTimers();
       this.finishRound();
+    }
+  }
+
+  protected onPlayerRemoved(playerId: string): void {
+    this.reactionTimes.delete(playerId);
+    this.falseStarts.delete(playerId);
+    this.roundResults = this.roundResults.filter((r) => r.playerId !== playerId);
+
+    if (this.phase === 'active' && this.allReacted()) {
+      this.finishRound();
+    } else {
+      this.emitGameState();
     }
   }
 
@@ -177,6 +195,7 @@ export class ReactionTestEngine extends BaseGameEngine {
       totalRounds: this.settings.roundCount,
       phase: this.phase,
       timeRemaining: this.settings.timePerRound,
+      timeLimit: this.settings.timePerRound,
       scores: this.getScoresObject(),
       signalActive: this.signalActive,
       reactionTimes: reactionTimesObj,

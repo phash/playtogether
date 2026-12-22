@@ -17,6 +17,7 @@ class UserPreferencesRepository(private val context: Context) {
     private object Keys {
         val PLAYER_NAME = stringPreferencesKey("player_name")
         val LAST_ROOM_CODE = stringPreferencesKey("last_room_code")
+        val RECONNECT_TOKEN = stringPreferencesKey("reconnect_token")
     }
 
     val playerName: Flow<String> = context.dataStore.data.map { prefs ->
@@ -30,14 +31,16 @@ class UserPreferencesRepository(private val context: Context) {
     }
 
     /**
-     * Saves the current room code for auto-reconnect after process death
+     * Saves the current room and its reconnect token for auto-reconnect after process death
      */
-    suspend fun saveLastRoomCode(code: String?) {
+    suspend fun saveLastRoom(code: String?, reconnectToken: String?) {
         context.dataStore.edit { prefs ->
-            if (code != null) {
+            if (code != null && reconnectToken != null) {
                 prefs[Keys.LAST_ROOM_CODE] = code
+                prefs[Keys.RECONNECT_TOKEN] = reconnectToken
             } else {
                 prefs.remove(Keys.LAST_ROOM_CODE)
+                prefs.remove(Keys.RECONNECT_TOKEN)
             }
         }
     }
@@ -50,10 +53,9 @@ class UserPreferencesRepository(private val context: Context) {
     }
 
     /**
-     * Gets the saved player name (blocking read for init)
+     * Gets the reconnect token of the last room (blocking read for init)
      */
-    suspend fun getPlayerName(): String? {
-        val name = context.dataStore.data.first()[Keys.PLAYER_NAME]
-        return if (name.isNullOrBlank()) null else name
+    suspend fun getReconnectToken(): String? {
+        return context.dataStore.data.first()[Keys.RECONNECT_TOKEN]
     }
 }

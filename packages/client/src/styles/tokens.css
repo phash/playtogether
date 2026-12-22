@@ -1,0 +1,57 @@
+/* Design-Tokens: Tuschelinie, flächige Farben, Panels mit Stegen */
+:root {
+  --ink: #1b2145;
+  --ink-soft: #4d5377;
+  --paper: #ffffff;
+  --paper-shade: #e9eef7;
+
+  --sky: #86cdf5;
+  --tomato: #d93a2b;
+  --mustard: #ffc83a;
+  --mint: #5fd0a0;
+  --pink: #ffa3bd;
+  --lilac: #bda6f5;
+  --tangerine: #ffa257;
+  --slate: #a9bdd0;
+
+  --good: #0f7a4d;
+  --bad: #b92a1d;
+
+  /* Grundfarbe des Bildschirms, jedes Spiel setzt seine eigene */
+  --ground: var(--sky);
+
+  --font-display: 'Grandstander Variable', 'Comic Sans MS', sans-serif;
+  --font-text: 'Atkinson Hyperlegible', system-ui, sans-serif;
+
+  --text-s: 0.9375rem;
+  --text-m: 1.0625rem;
+  --text-l: 1.375rem;
+  --text-xl: 1.875rem;
+  --text-xxl: 2.75rem;
+
+  --line: 3px solid var(--ink);
+  --gutter: 0.75rem;
+  --corner: 4px;
+
+  /* Alte Namen, die noch von den Moody-Komponenten genutzt werden */
+  --background: var(--ground);
+  --surface: var(--paper);
+  --surface-light: var(--paper-shade);
+  --text: var(--ink);
+  --text-secondary: var(--ink-soft);
+  --primary: var(--tomato);
+  --success: var(--good);
+  --radius: var(--corner);
+  --radius-lg: var(--corner);
+}
+
+[data-game='quiz_champ'] { --ground: var(--pink); }
+[data-game='tic_tac_toe'] { --ground: var(--sky); }
+[data-game='rock_paper_scissors'] { --ground: var(--mustard); }
+[data-game='entweder_oder'] { --ground: var(--mint); }
+[data-game='gluecksrad'] { --ground: var(--lilac); }
+[data-game='anagramme'] { --ground: var(--tangerine); }
+[data-game='hangman'] { --ground: var(--slate); }
+[data-game='reaction_test'] { --ground: var(--mustard); }
+[data-game='word_guess'] { --ground: var(--sky); }
+[data-game='emoji_draw'] { --ground: var(--pink); }

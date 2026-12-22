@@ -125,6 +125,17 @@ export class AnagrammeEngine extends BaseGameEngine {
     this.emitGameState();
   }
 
+  protected onPlayerRemoved(playerId: string): void {
+    this.attempts.delete(playerId);
+    this.solved.delete(playerId);
+
+    if (this.phase === 'active' && this.allSolved()) {
+      this.finishRound();
+    } else {
+      this.emitGameState();
+    }
+  }
+
   private allSolved(): boolean {
     for (const solved of this.solved.values()) {
       if (!solved) return false;
@@ -169,6 +180,7 @@ export class AnagrammeEngine extends BaseGameEngine {
       totalRounds: this.settings.roundCount,
       phase: this.phase,
       timeRemaining: this.settings.timePerRound,
+      timeLimit: this.settings.timePerRound,
       scores: this.getScoresObject(),
       scrambledWord: this.scrambledWord,
       wordLength: this.currentWord?.word.length ?? 0,

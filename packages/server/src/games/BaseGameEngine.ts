@@ -36,7 +36,7 @@ export abstract class BaseGameEngine {
 
   constructor(config: GameEngineConfig, onEvent: GameEventCallback) {
     this.roomId = config.roomId;
-    this.playerIds = config.playerIds;
+    this.playerIds = [...config.playerIds];
     this.settings = config.settings;
     this.onEvent = onEvent;
 
@@ -50,6 +50,36 @@ export abstract class BaseGameEngine {
   abstract handleAction(action: GameAction): void;
   abstract getState(): AnyGameState;
   abstract getGameType(): GameType;
+
+  /**
+   * Zustand aus Sicht eines Spielers. getState() enthält nur, was alle sehen
+   * dürfen; Engines mit verdeckten Eingaben ergänzen hier die eigene.
+   */
+  getStateFor(_playerId: string): AnyGameState {
+    return this.getState();
+  }
+
+  /**
+   * Spieler ist endgültig gegangen. Die übrigen spielen ohne ihn weiter;
+   * bleibt nur einer übrig, endet das Spiel sofort.
+   */
+  removePlayer(playerId: string): void {
+    if (this.phase === 'end' || !this.playerIds.includes(playerId)) return;
+
+    this.playerIds = this.playerIds.filter((id) => id !== playerId);
+    this.scores.delete(playerId);
+
+    if (this.playerIds.length < 2) {
+      this.endGame();
+      return;
+    }
+    this.onPlayerRemoved(playerId);
+  }
+
+  /**
+   * Räumt spielspezifischen Zustand auf und beendet das Warten auf den Spieler
+   */
+  protected abstract onPlayerRemoved(playerId: string): void;
 
   destroy(): void {
     for (const timer of this.timers) {
@@ -112,7 +142,8 @@ export abstract class BaseGameEngine {
   }
 
   protected addScore(playerId: string, points: number): void {
-    const current = this.scores.get(playerId) || 0;
+    const current = this.scores.get(playerId);
+    if (current === undefined) return; // Spieler ist nicht (mehr) dabei
     this.scores.set(playerId, current + points);
   }
 

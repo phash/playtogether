@@ -130,6 +130,13 @@ export class GameManager {
   }
 
   /**
+   * Meldet dem laufenden Spiel, dass ein Spieler gegangen ist
+   */
+  removePlayer(roomId: string, playerId: string): void {
+    this.activeGames.get(roomId)?.removePlayer(playerId);
+  }
+
+  /**
    * Gibt den aktuellen Spielzustand zurück
    */
   getGameState(roomId: string): AnyGameState | null {
@@ -137,6 +144,13 @@ export class GameManager {
     if (!engine) return null;
 
     return engine.getState();
+  }
+
+  /**
+   * Gibt den Spielzustand aus Sicht eines Spielers zurück
+   */
+  getGameStateFor(roomId: string, playerId: string): AnyGameState | null {
+    return this.activeGames.get(roomId)?.getStateFor(playerId) ?? null;
   }
 
   /**

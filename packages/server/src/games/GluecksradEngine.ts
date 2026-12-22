@@ -153,6 +153,7 @@ export class GluecksradEngine extends BaseGameEngine {
       totalRounds: this.settings.roundCount,
       phase: this.phase,
       timeRemaining: this.settings.timePerRound,
+      timeLimit: this.settings.timePerRound,
       scores: this.getScoresObject(),
       phrase: this.getDisplayPhrase(),
       category: this.currentPhrase?.category ?? '',
@@ -170,6 +171,25 @@ export class GluecksradEngine extends BaseGameEngine {
       solved: this.solved,
       solvedBy: this.solvedBy,
     };
+  }
+
+  protected onPlayerRemoved(playerId: string): void {
+    const index = this.playerOrder.indexOf(playerId);
+    const wasTheirTurn = index === this.currentPlayerIndex;
+
+    this.playerOrder.splice(index, 1);
+    this.roundMoney.delete(playerId);
+    if (index < this.currentPlayerIndex) {
+      this.currentPlayerIndex--;
+    }
+    this.currentPlayerIndex %= this.playerOrder.length;
+
+    if (wasTheirTurn && this.phase === 'active') {
+      // Der Nachfolger steht durch das Entfernen schon auf diesem Platz
+      this.beginTurn();
+    } else {
+      this.emitGameState();
+    }
   }
 
   // ---- Private Methoden ----
@@ -490,6 +510,10 @@ export class GluecksradEngine extends BaseGameEngine {
   private passTurn(): void {
     this.currentPlayerIndex =
       (this.currentPlayerIndex + 1) % this.playerOrder.length;
+    this.beginTurn();
+  }
+
+  private beginTurn(): void {
     this.lastSpinResult = undefined;
     this.currentSpinAmount = 0;
 

@@ -16,6 +16,8 @@ export class VoteManager {
   private votes: Map<string, GameType> = new Map();
   private candidates: Array<{ type: GameType; name: string; icon: string; description: string }> = [];
   private voteTimer: NodeJS.Timeout | null = null;
+  private endsAt: number = 0;
+  private resolved = true; // Erst startVoting() öffnet die Wahl
   private onEvent: VoteEventCallback;
 
   constructor(
@@ -38,7 +40,9 @@ export class VoteManager {
    */
   addGameScores(scores: Record<string, number>): void {
     for (const [playerId, score] of Object.entries(scores)) {
-      this.cumulativeScores[playerId] = (this.cumulativeScores[playerId] || 0) + score;
+      // Wer gegangen ist, darf nicht wieder in die Wertung rutschen
+      if (!(playerId in this.cumulativeScores)) continue;
+      this.cumulativeScores[playerId] += score;
     }
     this.gamesPlayed++;
   }
@@ -75,11 +79,14 @@ export class VoteManager {
   }
 
   /**
-   * Startet die Voting-Phase
+   * Startet die Voting-Phase. Zur Wahl steht dieselbe Spieleliste wie beim
+   * Erstellen eines Raums.
+   * @returns false, wenn kein Spiel zur Spielerzahl passt
    */
-  startVoting(countdownSeconds: number = 30): void {
+  startVoting(countdownSeconds: number = 30): boolean {
+    this.destroy();
+    this.votes = new Map();
     const playerCount = Object.keys(this.cumulativeScores).length;
-    this.votes.clear();
 
     // Filter candidates by player count and exclude last played game
     let candidates = AVAILABLE_GAMES.filter((game) => {
@@ -105,21 +112,28 @@ export class VoteManager {
       description: g.description,
     }));
 
+    if (this.candidates.length === 0) return false;
+
+    this.resolved = false;
     this.onEvent('vote_start', {
       candidates: this.candidates,
       countdownSeconds,
     });
 
     // Start countdown timer
+    this.endsAt = Date.now() + countdownSeconds * 1000;
     this.voteTimer = setTimeout(() => {
       this.resolveVote();
     }, countdownSeconds * 1000);
+    return true;
   }
 
   /**
    * Spieler gibt Stimme ab
    */
   castVote(playerId: string, gameType: GameType): void {
+    if (this.resolved || !(playerId in this.cumulativeScores)) return;
+
     // Validate game is a candidate
     if (!this.candidates.some((c) => c.type === gameType)) return;
 
@@ -158,6 +172,9 @@ export class VoteManager {
    * Wertet Voting aus und sendet Ergebnis
    */
   resolveVote(): void {
+    if (this.resolved) return;
+    this.resolved = true;
+
     if (this.voteTimer) {
       clearTimeout(this.voteTimer);
       this.voteTimer = null;
@@ -243,12 +260,25 @@ export class VoteManager {
   }
 
   /**
-   * Spieler entfernen (bei Disconnect)
+   * Spieler entfernen (verlassen oder Grace Period abgelaufen)
    */
   removePlayer(playerId: string): void {
     this.votes.delete(playerId);
     delete this.cumulativeScores[playerId];
     delete this.playerNames[playerId];
+
+    if (this.resolved) return;
+    this.emitVoteUpdate();
+
+    // Check if all remaining voters have now voted
+    const totalVoters = Object.keys(this.cumulativeScores).length;
+    if (totalVoters > 0 && this.votes.size >= totalVoters) {
+      if (this.voteTimer) {
+        clearTimeout(this.voteTimer);
+        this.voteTimer = null;
+      }
+      this.resolveVote();
+    }
   }
 
   /**
@@ -261,7 +291,23 @@ export class VoteManager {
     this.playerNames[playerId] = name;
   }
 
+  /**
+   * Laufende Wahl für einen Spieler, der sich wieder verbindet
+   */
+  getOpenVote(playerId: string) {
+    if (this.resolved) return null;
+    return {
+      candidates: this.candidates,
+      countdownSeconds: Math.max(0, Math.ceil((this.endsAt - Date.now()) / 1000)),
+      myVote: this.votes.get(playerId),
+    };
+  }
+
+  /**
+   * Schließt die Wahl ohne Ergebnis
+   */
   destroy(): void {
+    this.resolved = true;
     if (this.voteTimer) {
       clearTimeout(this.voteTimer);
       this.voteTimer = null;

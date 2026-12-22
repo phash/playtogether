@@ -2,7 +2,7 @@
  * WebSocket-Nachrichten-Typen für die PlayTogether-Plattform
  */
 
-import type { RoomState, RoomSettings, PlaylistItem } from './room.js';
+import type { RoomState, RoomSettings } from './room.js';
 import type { PlayerState } from './player.js';
 import type { GameType, GameState } from './game.js';
 import type { MoodLevel, ReactionType, EquippedCosmetics, MoodyReaction } from './moody.js';
@@ -18,7 +18,6 @@ export type ClientMessage =
   | StartGameMessage
   | GameActionMessage
   | UpdateSettingsMessage
-  | PlaylistUpdateMessage
   | GameVoteMessage
   | EndSessionMessage
   | MoodyUpdateMessage
@@ -49,7 +48,7 @@ export interface ReconnectMessage {
   type: 'reconnect';
   payload: {
     code: string;
-    playerName: string;
+    reconnectToken: string;
   };
 }
 
@@ -75,13 +74,6 @@ export interface GameActionMessage {
 export interface UpdateSettingsMessage {
   type: 'update_settings';
   payload: Partial<RoomSettings>;
-}
-
-export interface PlaylistUpdateMessage {
-  type: 'playlist_update';
-  payload: {
-    playlist: PlaylistItem[];
-  };
 }
 
 export interface GameVoteMessage {
@@ -129,8 +121,6 @@ export type ServerMessage =
   | TimerTickMessage
   | AnswerResultMessage
   | AnswerConfirmedMessage
-  | IntermissionMessage
-  | PlaylistEndedMessage
   | GameResultsMessage
   | VoteStartMessage
   | VoteUpdateMessage
@@ -145,6 +135,7 @@ export interface RoomCreatedMessage {
   payload: {
     room: RoomState;
     playerId: string;
+    reconnectToken: string;
   };
 }
 
@@ -153,6 +144,7 @@ export interface RoomJoinedMessage {
   payload: {
     room: RoomState;
     playerId: string;
+    reconnectToken: string;
   };
 }
 
@@ -205,6 +197,7 @@ export interface GameStartingMessage {
   type: 'game_starting';
   payload: {
     countdown: number;
+    gameType: GameType;
   };
 }
 
@@ -247,24 +240,6 @@ export interface AnswerConfirmedMessage {
   };
 }
 
-export interface IntermissionMessage {
-  type: 'intermission';
-  payload: {
-    rankings: Array<{ playerId: string; playerName: string; score: number; rank: number }>;
-    nextGame?: { type: GameType; name: string; icon: string };
-    currentPlaylistIndex: number;
-    totalPlaylistItems: number;
-    countdownSeconds: number;
-  };
-}
-
-export interface PlaylistEndedMessage {
-  type: 'playlist_ended';
-  payload: {
-    finalRankings: Array<{ playerId: string; playerName: string; score: number; rank: number }>;
-  };
-}
-
 export interface GameResultsMessage {
   type: 'game_results';
   payload: {
@@ -281,6 +256,7 @@ export interface VoteStartMessage {
   payload: {
     candidates: Array<{ type: GameType; name: string; icon: string; description: string }>;
     countdownSeconds: number;
+    myVote?: GameType; // nur beim Wiederverbinden
   };
 }
 
@@ -344,4 +320,6 @@ export const ErrorCodes = {
   NOT_ENOUGH_PLAYERS: 'NOT_ENOUGH_PLAYERS',
   INVALID_ACTION: 'INVALID_ACTION',
   NAME_TAKEN: 'NAME_TAKEN',
+  RECONNECT_FAILED: 'RECONNECT_FAILED',
+  SESSION_TAKEN: 'SESSION_TAKEN',
 } as const;

@@ -160,6 +160,7 @@ export interface GameState {
   totalRounds: number;
   phase: GamePhase;
   timeRemaining: number;
+  timeLimit: number; // Zeitlimit des laufenden Spiels in Sekunden (pro Runde oder Zug)
   scores: Record<string, number>;
 }
 
@@ -210,7 +211,8 @@ export interface QuizChampQuestion {
 export interface QuizChampGameState extends GameState {
   type: 'quiz_champ';
   currentQuestion?: QuizChampQuestion;
-  playerAnswers: Record<string, number | null>;
+  playerAnswers: Record<string, number | null>; // vor der Auflösung nur die eigene Antwort
+  answeredPlayers: string[];
   questionStartTime: number;
   streaks: Record<string, number>; // playerId -> consecutive correct answers
   answerResults: Record<string, { correct: boolean; points: number }>;
@@ -232,7 +234,8 @@ export interface EntwederOderQuestion {
 export interface EntwederOderGameState extends GameState {
   type: 'entweder_oder';
   currentQuestion?: EntwederOderQuestion;
-  votes: Record<string, 'A' | 'B' | null>;
+  votes: Record<string, 'A' | 'B' | null>; // vor der Auflösung nur die eigene Stimme
+  votedPlayers: string[];
   votingComplete: boolean;
   results?: { a: number; b: number; total: number; percentA: number; percentB: number };
 }
@@ -294,7 +297,7 @@ export type RPSChoice = 'rock' | 'paper' | 'scissors';
 export interface RPSMatch {
   player1: string;
   player2: string;
-  choices: Record<string, RPSChoice | null>;
+  choices: Record<string, RPSChoice | 'hidden' | null>; // 'hidden' = gewählt, noch nicht aufgedeckt
   winner?: string | null; // null = draw
   round: number;
   maxRounds: number; // 1 or 3 (best-of-3)
@@ -366,7 +369,7 @@ export interface WordGuessEntry {
 export interface WordGuessGameState extends GameState {
   type: 'word_guess';
   explainerId: string;
-  word: string; // visible to all, client hides for non-explainer
+  word: string; // leer für Rater, solange die Runde läuft
   wordLength: number;
   category: string;
   guesses: WordGuessEntry[];
@@ -388,7 +391,7 @@ export interface EmojiPlacement {
 export interface EmojiDrawGameState extends GameState {
   type: 'emoji_draw';
   drawerId: string;
-  word: string; // visible to all, client hides for non-drawer
+  word: string; // leer für Rater, solange die Runde läuft
   category: string;
   emojiBoard: (string | null)[]; // 16 cells (4x4)
   guesses: WordGuessEntry[]; // reuse same structure

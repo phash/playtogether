@@ -2,20 +2,22 @@
  * HomePage - Startseite zum Erstellen/Beitreten von Spielen
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useGameStore } from '../store/gameStore';
+import GameArt from '../art/GameArt';
+import { CheckIcon } from '../art/Icons';
+import { Loading } from '../ui';
 import { AVAILABLE_GAMES, type GameType } from '@playtogether/shared';
 
 export default function HomePage() {
   const navigate = useNavigate();
   const {
     isConnected,
+    isRestoring,
     playerName,
     setPlayerName,
     room,
-    error,
-    clearError,
     createRoom,
     joinRoom,
   } = useGameStore();
@@ -43,218 +45,138 @@ export default function HomePage() {
     }
   }, [room, navigate]);
 
-  // Fehler nach 3 Sekunden ausblenden
-  useEffect(() => {
-    if (error) {
-      const timer = setTimeout(clearError, 3000);
-      return () => clearTimeout(timer);
-    }
-  }, [error, clearError]);
-
-  const handleNameSubmit = () => {
-    if (localName.trim()) {
-      setPlayerName(localName.trim());
-    }
-  };
+  const name = localName.trim();
 
   const handleCreateRoom = () => {
-    if (!playerName) {
-      handleNameSubmit();
-    }
-    if (localName.trim()) {
-      setPlayerName(localName.trim());
-      setTimeout(() => createRoom(selectedGame), 0);
-    }
+    setPlayerName(name);
+    createRoom(selectedGame);
   };
 
-  const handleJoinRoom = () => {
-    if (!playerName) {
-      handleNameSubmit();
-    }
-    if (localName.trim() && joinCode.trim()) {
-      setPlayerName(localName.trim());
-      setTimeout(() => joinRoom(joinCode.trim()), 0);
-    }
+  const handleJoinRoom = (event: FormEvent) => {
+    event.preventDefault();
+    setPlayerName(name);
+    joinRoom(joinCode.trim());
   };
 
-  if (!isConnected) {
-    return (
-      <div className="container" style={{ paddingTop: '4rem' }}>
-        <div className="loading">
-          <div className="spinner" />
-          <p className="mt-2 text-secondary">Verbinde mit Server...</p>
-        </div>
-      </div>
-    );
+  if (!isConnected || isRestoring) {
+    return <Loading>{isRestoring ? 'Wir holen dich zurück in den Raum…' : 'Verbinde mit dem Server…'}</Loading>;
   }
 
+  const nameField = (
+    <div>
+      <label className="field-label" htmlFor="player-name">
+        Dein Name
+      </label>
+      <input
+        id="player-name"
+        className="field"
+        value={localName}
+        onChange={(e) => setLocalName(e.target.value)}
+        placeholder="So sehen dich die anderen"
+        maxLength={20}
+        autoComplete="nickname"
+      />
+    </div>
+  );
+
   return (
-    <div className="container fade-in" style={{ paddingTop: '2rem', display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
-      {/* Logo */}
-      <div className="text-center mb-4">
-        <div style={{ fontSize: '4rem' }}>🎮</div>
-        <h1 style={{ fontSize: '2rem', marginBottom: '0.5rem' }}>PlayTogether</h1>
-        <p className="text-secondary">Spiele mit Freunden!</p>
-      </div>
-
-      {/* Error */}
-      {error && (
-        <div
-          className="card"
-          style={{
-            background: 'rgba(239, 68, 68, 0.2)',
-            borderLeft: '4px solid var(--error)',
-          }}
-        >
-          {error}
-        </div>
-      )}
-
-      {/* Name Input */}
-      {!playerName && (
-        <div className="card mb-3">
-          <label className="text-secondary mb-1" style={{ display: 'block' }}>
-            Dein Name
-          </label>
-          <input
-            type="text"
-            className="input mb-2"
-            placeholder="Wie heißt du?"
-            value={localName}
-            onChange={(e) => setLocalName(e.target.value)}
-            maxLength={20}
-            autoFocus
-          />
-        </div>
-      )}
-
-      {/* Main Menu */}
-      {mode === 'menu' && (
-        <div className="fade-in">
-          {playerName && (
-            <p className="text-center mb-3">
-              Hallo, <strong>{playerName}</strong>!{' '}
-              <button
-                onClick={() => setPlayerName('')}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: 'var(--primary)',
-                  cursor: 'pointer',
-                }}
-              >
-                (ändern)
-              </button>
-            </p>
-          )}
-
-          <button
-            className="btn btn-primary mb-2"
-            onClick={() => setMode('create')}
-            disabled={!localName.trim()}
-          >
-            🎯 Spiel erstellen
-          </button>
-
-          <button
-            className="btn btn-secondary"
-            onClick={() => setMode('join')}
-            disabled={!localName.trim()}
-          >
-            🚪 Spiel beitreten
-          </button>
-        </div>
-      )}
-
-      {/* Create Room */}
-      {mode === 'create' && (
-        <div className="fade-in">
-          <h2 className="mb-2">Spiel wählen</h2>
-
-          <div className="game-grid mb-3">
-            {AVAILABLE_GAMES.map((game) => (
-              <div
-                key={game.type}
-                className={`game-card ${selectedGame === game.type ? 'selected' : ''}`}
-                onClick={() => setSelectedGame(game.type)}
-              >
-                <span className="game-icon">{game.icon}</span>
-                <span className="game-name">{game.name}</span>
-                <span className="game-players">
-                  {game.minPlayers}-{game.maxPlayers} Spieler
-                </span>
+    <div className="screen">
+      <main className="column">
+        {mode === 'menu' && (
+          <>
+            <div className="cover">
+              <h1>
+                Play
+                <br />
+                Together
+              </h1>
+              <p>Kleine Spiele für eure Runde. Jeder spielt am eigenen Handy, am selben Tisch oder von überall.</p>
+              <div className="cover-cast">
+                <GameArt type="quiz_champ" size={96} />
+                <GameArt type="word_guess" size={84} />
+                <GameArt type="rock_paper_scissors" size={104} />
               </div>
-            ))}
-          </div>
+            </div>
 
-          <button className="btn btn-primary mb-2" onClick={handleCreateRoom}>
-            Raum erstellen
-          </button>
+            <section className="panel">
+              {nameField}
+              <button className="btn btn-main" onClick={() => setMode('create')} disabled={!name}>
+                Raum erstellen
+              </button>
+              <button className="btn" onClick={() => setMode('join')} disabled={!name}>
+                Raum beitreten
+              </button>
+            </section>
 
-          <button className="btn btn-secondary" onClick={() => setMode('menu')}>
-            Zurück
-          </button>
-        </div>
-      )}
+            <div className="row row-between">
+              <button className="link" onClick={() => navigate('/friends')}>
+                Freunde verwalten
+              </button>
+              <span>Version {__APP_VERSION__}</span>
+            </div>
+          </>
+        )}
 
-      {/* Join Room */}
-      {mode === 'join' && (
-        <div className="fade-in">
-          <h2 className="mb-2">Raum beitreten</h2>
+        {mode === 'create' && (
+          <>
+            <h1>Womit fangt ihr an?</h1>
+            <p>Danach stimmt ihr nach jeder Runde gemeinsam ab.</p>
+            <div className="games">
+              {AVAILABLE_GAMES.map((game) => (
+                <button
+                  key={game.type}
+                  className="game-card"
+                  data-game={game.type}
+                  aria-pressed={selectedGame === game.type}
+                  onClick={() => setSelectedGame(game.type)}
+                >
+                  <GameArt type={game.type} />
+                  <strong>{game.name}</strong>
+                  <small>
+                    {game.minPlayers} bis {game.maxPlayers} Spieler
+                  </small>
+                  {selectedGame === game.type && <CheckIcon size={30} className="mark" />}
+                </button>
+              ))}
+            </div>
+            <button className="btn btn-main" onClick={handleCreateRoom}>
+              Raum erstellen
+            </button>
+            <button className="btn" onClick={() => setMode('menu')}>
+              Zurück
+            </button>
+          </>
+        )}
 
-          <div className="card mb-3">
-            <label className="text-secondary mb-1" style={{ display: 'block' }}>
-              Raum-Code
-            </label>
-            <input
-              type="text"
-              className="input"
-              placeholder="z.B. ABCD"
-              value={joinCode}
-              onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-              maxLength={4}
-              style={{
-                textAlign: 'center',
-                fontSize: '1.5rem',
-                letterSpacing: '0.2em',
-                textTransform: 'uppercase',
-              }}
-              autoFocus
-            />
-          </div>
-
-          <button
-            className="btn btn-primary mb-2"
-            onClick={handleJoinRoom}
-            disabled={joinCode.length < 4}
-          >
-            Beitreten
-          </button>
-
-          <button className="btn btn-secondary" onClick={() => setMode('menu')}>
-            Zurück
-          </button>
-        </div>
-      )}
-
-      {/* Friends Link */}
-      <div className="text-center" style={{ marginTop: '1.5rem' }}>
-        <button
-          className="btn btn-secondary"
-          onClick={() => navigate('/friends')}
-          style={{ fontSize: '0.9rem' }}
-        >
-          Freunde verwalten
-        </button>
-      </div>
-
-      {/* Version Footer */}
-      <div
-        className="text-center text-secondary"
-        style={{ marginTop: 'auto', paddingTop: '2rem', fontSize: '0.75rem', opacity: 0.6 }}
-      >
-        v{__APP_VERSION__}
-      </div>
+        {mode === 'join' && (
+          <>
+            <h1>Raum beitreten</h1>
+            <form className="panel" onSubmit={handleJoinRoom}>
+              {nameField}
+              <div>
+                <label className="field-label" htmlFor="room-code">
+                  Code vom Host
+                </label>
+                <input
+                  id="room-code"
+                  className="field field-code"
+                  value={joinCode}
+                  onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                  maxLength={4}
+                  autoComplete="off"
+                  autoFocus
+                />
+              </div>
+              <button className="btn btn-main" disabled={joinCode.length < 4 || !name}>
+                Raum beitreten
+              </button>
+            </form>
+            <button className="btn" onClick={() => setMode('menu')}>
+              Zurück
+            </button>
+          </>
+        )}
+      </main>
     </div>
   );
 }
