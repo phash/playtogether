@@ -75,6 +75,7 @@ services:
       - DATABASE_URL=postgresql://${POSTGRES_USER:-playtogether}:${POSTGRES_PASSWORD:-playtogether_secret}@postgres:5432/${POSTGRES_DB:-playtogether}
       - REDIS_URL=redis://redis:6379
       - JWT_SECRET=${JWT_SECRET:-change_this_in_production}
+      - ACCOUNTS_ENABLED=${ACCOUNTS_ENABLED:-false}
     depends_on:
       postgres:
         condition: service_healthy

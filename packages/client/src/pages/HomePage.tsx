@@ -106,9 +106,9 @@ export default function HomePage() {
             </section>
 
             <div className="row row-between">
-              <button className="link" onClick={() => navigate('/friends')}>
-                Freunde verwalten
-              </button>
+              <a className="link" href="/datenschutz">
+                Datenschutz
+              </a>
               <span>Version {__APP_VERSION__}</span>
             </div>
           </>

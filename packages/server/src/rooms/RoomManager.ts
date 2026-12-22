@@ -103,7 +103,7 @@ export class RoomManager {
     this.codeToRoomId.set(code, roomId);
     this.playerToRoom.set(playerId, roomId);
 
-    console.log(`🏠 Raum erstellt: ${code} (${gameType}) von ${hostName}`);
+    console.log(`🏠 Raum erstellt: ${code} (${gameType})`);
 
     return { room, playerId };
   }
@@ -149,7 +149,7 @@ export class RoomManager {
     room.players.set(playerId, player);
     this.playerToRoom.set(playerId, room.id);
 
-    console.log(`👤 ${playerName} ist Raum ${code} beigetreten`);
+    console.log(`👤 Spieler ist Raum ${code} beigetreten`);
 
     return { room, playerId };
   }
@@ -170,7 +170,7 @@ export class RoomManager {
     room.players.delete(playerId);
     this.playerToRoom.delete(playerId);
 
-    console.log(`👤 ${player.name} hat Raum ${room.code} verlassen`);
+    console.log(`👤 Spieler hat Raum ${room.code} verlassen`);
 
     // Raum löschen wenn leer
     if (room.players.size === 0) {
@@ -188,7 +188,7 @@ export class RoomManager {
         newHost.isHost = true;
         room.hostId = newHost.id;
         newHostId = newHost.id;
-        console.log(`👑 ${newHost.name} ist jetzt Host von Raum ${room.code}`);
+        console.log(`👑 Neuer Host in Raum ${room.code}`);
       }
     }
 

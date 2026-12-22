@@ -94,23 +94,16 @@ app.get('/api/health', async (_req, res) => {
   }
 });
 
-// Auth routes
-app.use('/api/auth', authRoutes);
-
-// Moody routes
-app.use('/api/moody', moodyRoutes);
-
-// Stats routes
-app.use('/api/stats', statsRoutes);
-
-// Monthly leaderboard routes
-app.use('/api/monthly', monthlyRoutes);
-
-// Achievement routes
-app.use('/api/achievements', achievementRoutes);
-
-// Friend routes
-app.use('/api/friends', friendRoutes);
+// Account routes. Off by default: the app has no sign-in, and the privacy
+// policy says that there are no accounts. Update it before turning this on.
+if (process.env.ACCOUNTS_ENABLED === 'true') {
+  app.use('/api/auth', authRoutes);
+  app.use('/api/moody', moodyRoutes);
+  app.use('/api/stats', statsRoutes);
+  app.use('/api/monthly', monthlyRoutes);
+  app.use('/api/achievements', achievementRoutes);
+  app.use('/api/friends', friendRoutes);
+}
 
 // Games list
 app.get('/api/games', (_req, res) => {
