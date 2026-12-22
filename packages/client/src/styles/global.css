@@ -10,18 +10,33 @@ html {
   -webkit-text-size-adjust: 100%;
 }
 
+/* In der App kein Zoom mit zwei Fingern; im Browser bleibt er für Sehschwache */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html {
+    touch-action: pan-x pan-y;
+  }
+}
+
 body {
   font-family: var(--font-text);
   font-size: var(--text-m);
   line-height: 1.4;
   color: var(--ink);
   background: var(--sky);
+  /* Langes Tippen soll beim Spielen keinen Text markieren */
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 button,
 input {
   font: inherit;
   color: inherit;
+}
+
+input {
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 button {
