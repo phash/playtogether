@@ -244,8 +244,7 @@ export interface GameResultsMessage {
   type: 'game_results';
   payload: {
     finalScores: Record<string, number>;
-    winner: string;
-    winnerName: string;
+    winners: string[]; // bei Gleichstand mehrere
     rankings: Array<{ playerId: string; playerName: string; score: number; rank: number }>;
     gamesPlayed: number;
   };

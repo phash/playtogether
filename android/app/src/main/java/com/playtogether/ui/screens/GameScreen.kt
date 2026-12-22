@@ -20,7 +20,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -37,6 +40,9 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
 import org.json.JSONObject
 import javax.inject.Inject
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 @HiltViewModel
 class GameViewModel @Inject constructor(
@@ -356,14 +362,26 @@ fun QuizChampGame(
         // Question text
         val questionObj = rawState?.optJSONObject("currentQuestion")
         val questionText = questionObj?.optString("question", "") ?: ""
+        val isStarQuestion = questionObj?.optString("difficulty") == "hard"
         val showCorrectAnswer = rawState?.optBoolean("showCorrectAnswer", false) ?: false
         val correctAnswerIndex = rawState?.optInt("correctAnswerIndex", -1) ?: -1
+
+        if (isStarQuestion) {
+            Text(
+                text = "Sternfrage: doppelte Punkte",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = StarColor
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+        }
 
         if (questionText.isNotEmpty()) {
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp),
+                    .padding(horizontal = 8.dp)
+                    .then(if (isStarQuestion) Modifier.starFrame() else Modifier),
                 colors = CardDefaults.cardColors(containerColor = Surface),
                 shape = RoundedCornerShape(12.dp)
             ) {
@@ -451,6 +469,40 @@ fun QuizChampGame(
             )
         }
     }
+}
+
+private val StarColor = Color(0xFFF59E0B)
+
+/** Rahmen aus Sternen rund um den Inhalt */
+private fun Modifier.starFrame(): Modifier = this
+    .drawBehind {
+        val cell = 20.dp.toPx()
+        val columns = (size.width / cell).toInt().coerceAtLeast(2)
+        val rows = (size.height / cell).toInt().coerceAtLeast(2)
+        val stepX = (size.width - cell) / (columns - 1)
+        val stepY = (size.height - cell) / (rows - 1)
+
+        for (column in 0 until columns) {
+            for (row in 0 until rows) {
+                val isEdge = column == 0 || row == 0 || column == columns - 1 || row == rows - 1
+                if (isEdge) {
+                    val center = Offset(cell / 2 + column * stepX, cell / 2 + row * stepY)
+                    drawPath(starPath(center, cell * 0.45f), StarColor)
+                }
+            }
+        }
+    }
+    .padding(24.dp)
+
+private fun starPath(center: Offset, radius: Float): Path = Path().apply {
+    for (i in 0 until 10) {
+        val r = if (i % 2 == 0) radius else radius * 0.48f
+        val angle = -PI / 2 + i * PI / 5
+        val x = center.x + r * cos(angle).toFloat()
+        val y = center.y + r * sin(angle).toFloat()
+        if (i == 0) moveTo(x, y) else lineTo(x, y)
+    }
+    close()
 }
 
 // ============================================================

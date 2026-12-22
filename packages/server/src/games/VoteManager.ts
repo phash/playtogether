@@ -54,25 +54,24 @@ export class VoteManager {
     const sorted = Object.entries(this.cumulativeScores)
       .sort(([, a], [, b]) => b - a);
 
-    return sorted.map(([playerId, score], index) => ({
+    return sorted.map(([playerId, score]) => ({
       playerId,
       playerName: this.playerNames[playerId] || 'Spieler',
       score,
-      rank: index + 1,
+      // Gleiche Punktzahl, gleicher Rang: 1, 1, 3
+      rank: sorted.findIndex(([, other]) => other === score) + 1,
     }));
   }
 
   /**
    * Sendet game_results an alle Spieler
    */
-  emitGameResults(finalScores: Record<string, number>, winner: string): void {
+  emitGameResults(finalScores: Record<string, number>, winners: string[]): void {
     const rankings = this.getRankings();
-    const winnerName = this.playerNames[winner] || 'Spieler';
 
     this.onEvent('game_results', {
       finalScores,
-      winner,
-      winnerName,
+      winners,
       rankings,
       gamesPlayed: this.gamesPlayed,
     });

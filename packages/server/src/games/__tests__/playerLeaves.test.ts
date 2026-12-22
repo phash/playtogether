@@ -19,7 +19,7 @@ describe('Spieler geht während des Spiels', () => {
     const game = startEngine(type, ['a', 'b']);
     game.engine.removePlayer('b');
 
-    expect(game.ended().winner).toBe('a');
+    expect(game.ended().winners).toEqual(['a']);
     expect(Object.keys(game.ended().finalScores)).toEqual(['a']);
     vi.advanceTimersByTime(600_000);
     expect(game.count('game_ended')).toBe(1);
@@ -36,7 +36,7 @@ describe('Spieler geht während des Spiels', () => {
 
         expect(game.count('game_ended')).toBe(1);
         expect(game.ended().finalScores).not.toHaveProperty(leaver);
-        expect(game.ended().winner).not.toBe(leaver);
+        expect(game.ended().winners).not.toContain(leaver);
       }
     }
   );

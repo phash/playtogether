@@ -46,6 +46,11 @@ export function Loading({ game = 'reaction_test', children }: { game?: GameType;
   );
 }
 
+/** "Anna, Ben und Cem" */
+export function joinNames(names: string[]): string {
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} und ${names[names.length - 1]}`;
+}
+
 export interface RankingEntry {
   playerId: string;
   playerName: string;

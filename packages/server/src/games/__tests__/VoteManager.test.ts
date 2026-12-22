@@ -36,6 +36,12 @@ describe('VoteManager', () => {
     expect(events).toEqual([]);
   });
 
+  it('vergibt bei gleicher Punktzahl den gleichen Rang (#15)', () => {
+    const votes = create('a', 'b', 'c', 'd');
+    votes.addGameScores({ a: 50, b: 100, c: 100, d: 0 });
+    expect(votes.getRankings().map((r) => [r.playerId, r.rank])).toEqual([['b', 1], ['c', 1], ['a', 3], ['d', 4]]);
+  });
+
   it('entscheidet sofort nach der Mehrheit, wenn alle abgestimmt haben', () => {
     const votes = create('a', 'b', 'c');
     votes.startVoting();

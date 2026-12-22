@@ -17,8 +17,22 @@ afterEach(() => {
 });
 
 describe('Quiz Champ', () => {
-  const correct = (game: ReturnType<typeof startEngine>) =>
-    QUIZ_CHAMP_QUESTIONS.find((q) => q.id === game.state().currentQuestion.id)!.correctIndex;
+  // Über den Antworttext, denn die Engine mischt die Optionen
+  const correct = (game: ReturnType<typeof startEngine>) => {
+    const { id, options } = game.state().currentQuestion;
+    const original = QUIZ_CHAMP_QUESTIONS.find((q) => q.id === id)!;
+    return options.indexOf(original.options[original.correctIndex]);
+  };
+
+  /** Lässt ein Spiel ohne Antworten durchlaufen und liefert die gestellten Fragen */
+  const askedQuestions = (roundCount: number, played?: Set<string>) => {
+    const game = startEngine('quiz_champ', ['a', 'b'], { roundCount, timePerRound: 1 }, played);
+    vi.advanceTimersByTime(roundCount * 4000);
+    expect(game.ended()).toBeDefined();
+    return game.events
+      .filter((e) => e.event === 'game_state' && e.data.state.phase === 'active')
+      .map((e) => e.data.state.currentQuestion);
+  };
 
   it('verrät vor der Auflösung nur, wer geantwortet hat (#4)', () => {
     const game = startEngine('quiz_champ', ['a', 'b', 'c']);
@@ -46,7 +60,7 @@ describe('Quiz Champ', () => {
       vi.advanceTimersByTime(3000);
     }
     // a: 3x 200 + 25 Serienbonus, b: 2x 150 ohne Serie
-    expect(game.ended()).toEqual({ finalScores: { a: 625, b: 300 }, winner: 'a' });
+    expect(game.ended()).toEqual({ finalScores: { a: 625, b: 300 }, winners: ['a'] });
   });
 
   it('nimmt nur die erste gültige Antwort', () => {
@@ -56,6 +70,84 @@ describe('Quiz Champ', () => {
     game.act('a', 'answer', { answerIndex: 0 });
     game.act('a', 'answer', { answerIndex: 1 });
     expect((game.engine.getStateFor('a') as any).playerAnswers.a).toBe(0);
+  });
+
+  it('ignoriert ungültige Antworten, ohne den Spieler zu sperren (#14)', () => {
+    const game = startEngine('quiz_champ', ['a', 'b']);
+    for (const answerIndex of [undefined, null, 'x', '1', 1.5, NaN, -1, 4]) {
+      game.act('a', 'answer', { answerIndex });
+    }
+    game.act('a', 'answer', null);
+    expect(game.state().answeredPlayers).toEqual([]);
+    game.act('a', 'answer', { answerIndex: 3 });
+    expect(game.state().answeredPlayers).toEqual(['a']);
+  });
+
+  it('mischt die Optionen und wertet weiter die richtige Antwort (#13)', () => {
+    const positions = [0, 0, 0, 0];
+    for (let i = 0; i < 400; i++) {
+      const game = startEngine('quiz_champ', ['a', 'b']);
+      const index = correct(game);
+      positions[index]++;
+      expect((game.engine.getStateFor('a') as any).currentQuestion).toEqual(
+        (game.engine.getStateFor('b') as any).currentQuestion
+      );
+      game.act('a', 'answer', { answerIndex: index });
+      game.act('b', 'answer', { answerIndex: (index + 1) % 4 });
+      expect(game.state().correctAnswerIndex).toBe(index);
+      expect(game.state().answerResults).toMatchObject({ a: { correct: true }, b: { correct: false } });
+      game.engine.destroy();
+    }
+    // Erwartet sind je 100, die Grenze liegt gut 5 Standardabweichungen tiefer
+    expect(Math.min(...positions)).toBeGreaterThan(50);
+  });
+
+  it('streut je 5 Runden eine Sternfrage ein, nie zuerst und nie doppelt (#17)', () => {
+    for (let i = 0; i < 100; i++) {
+      const stars = askedQuestions(10).map((q) => q.difficulty === 'hard');
+      expect(stars.filter(Boolean)).toHaveLength(2);
+      expect(stars[0]).toBe(false);
+      expect(stars.some((star, round) => star && stars[round + 1])).toBe(false);
+    }
+  });
+
+  it('gibt für Sternfragen doppelte Basispunkte (#17)', () => {
+    const game = startEngine('quiz_champ', ['a', 'b'], { roundCount: 5, timePerRound: 20 });
+    while (game.state().currentQuestion.difficulty !== 'hard') {
+      vi.advanceTimersByTime(23_000);
+    }
+    const index = correct(game);
+    game.act('a', 'answer', { answerIndex: index });
+    vi.advanceTimersByTime(10_000);
+    game.act('b', 'answer', { answerIndex: index });
+    expect(game.state().answerResults).toMatchObject({ a: { points: 400 }, b: { points: 300 } });
+  });
+
+  it('wiederholt in einer Session keine Frage, bis der Pool leer ist (#16)', () => {
+    const played = new Set<string>();
+    const stars = QUIZ_CHAMP_QUESTIONS.filter((q) => q.difficulty === 'hard').length;
+    const normal = QUIZ_CHAMP_QUESTIONS.length - stars;
+    // Je Spiel 2 Sternfragen und 8 andere
+    const games = Math.min(Math.floor(stars / 2), Math.floor(normal / 8));
+    const ids = Array.from({ length: games }, () => askedQuestions(10, played)).flat().map((q) => q.id);
+    expect(new Set(ids).size).toBe(games * 10);
+
+    // Danach kommen erst die übrigen Fragen eines Pools, dann Wiederholungen
+    const next = askedQuestions(10, played);
+    expect(new Set(next.map((q) => q.id)).size).toBe(10);
+    const repeated = next.filter((q) => ids.includes(q.id));
+    const repeatedStars = repeated.filter((q) => q.difficulty === 'hard').length;
+    expect(repeatedStars).toBe(Math.max(0, 2 - (stars - games * 2)));
+    expect(repeated.length - repeatedStars).toBe(Math.max(0, 8 - (normal - games * 8)));
+  });
+});
+
+describe('Gleichstand (#15)', () => {
+  it('nennt alle Spieler mit der höchsten Punktzahl', () => {
+    const game = startEngine('entweder_oder', ['a', 'b', 'c'], { roundCount: 1, timePerRound: 20 });
+    for (const [id, choice] of [['a', 'A'], ['b', 'A'], ['c', 'B']]) game.act(id, 'vote', { choice });
+    vi.advanceTimersByTime(3000);
+    expect(game.ended()).toEqual({ finalScores: { a: 100, b: 100, c: 0 }, winners: ['a', 'b'] });
   });
 });
 
@@ -163,7 +255,7 @@ describe('Schere Stein Papier', () => {
     game.act(p2, 'choose', { choice: 'paper' });
     expect(game.state().matches[0]).toMatchObject({ finished: true, winner: p1 });
     vi.advanceTimersByTime(2500);
-    expect(game.ended()).toEqual({ finalScores: { [p1]: 100, [p2]: 0 }, winner: p1 });
+    expect(game.ended()).toEqual({ finalScores: { [p1]: 100, [p2]: 0 }, winners: [p1] });
   });
 
   it('zeigt dem Gegner nur, dass gewählt wurde', () => {
@@ -200,7 +292,7 @@ describe('Anagramme', () => {
     game.act('b', 'guess', { word });
     expect(game.state()).toMatchObject({ phase: 'reveal', revealedWord: word, scores: { a: 200, b: 100 } });
     vi.advanceTimersByTime(3000);
-    expect(game.ended().winner).toBe('a');
+    expect(game.ended().winners).toEqual(['a']);
   });
 
   it('verrät die Lösung nicht vorher', () => {
@@ -219,7 +311,7 @@ describe('Tic Tac Toe', () => {
     }
     expect(game.state().matches[0]).toMatchObject({ finished: true, winner: 'a' });
     vi.advanceTimersByTime(2000);
-    expect(game.ended()).toEqual({ finalScores: { a: 100, b: 0 }, winner: 'a' });
+    expect(game.ended()).toEqual({ finalScores: { a: 100, b: 0 }, winners: ['a'] });
   });
 
   it('wertet ein volles Brett als Unentschieden', () => {
@@ -257,7 +349,7 @@ describe('Glücksrad', () => {
     game.act(first, 'solve', { solution: phrase.toLowerCase() });
     expect(game.state()).toMatchObject({ solved: true, solvedBy: first });
     vi.advanceTimersByTime(3000);
-    expect(game.ended().winner).toBe(first);
+    expect(game.ended().winners).toEqual([first]);
     expect(game.ended().finalScores[first]).toBe(100 * hits);
   });
 

@@ -16,8 +16,7 @@ import type {
 
 interface GameResultsData {
   finalScores: Record<string, number>;
-  winner: string;
-  winnerName: string;
+  winners: string[];
   rankings: Array<{ playerId: string; playerName: string; score: number; rank: number }>;
   gamesPlayed: number;
 }

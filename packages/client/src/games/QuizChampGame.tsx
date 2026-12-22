@@ -6,7 +6,7 @@ import TimerBar from '../components/TimerBar';
 import { Balloon } from '../ui';
 import { useGame } from './useGame';
 
-const DIFFICULTY = { easy: 'leicht', medium: 'mittel', hard: 'schwer' };
+const DIFFICULTY = { easy: 'leicht', medium: 'mittel', hard: 'Sternfrage: Punkte ×2' };
 
 export default function QuizChampGame() {
   const { state, playerId, act } = useGame('quiz_champ');
@@ -15,6 +15,7 @@ export default function QuizChampGame() {
 
   const myAnswer = state.playerAnswers[playerId] ?? null;
   const result = state.showCorrectAnswer ? state.answerResults[playerId] : undefined;
+  const isStar = question.difficulty === 'hard';
   const streak = state.streaks[playerId] || 0;
 
   const getState = (index: number) => {
@@ -28,13 +29,15 @@ export default function QuizChampGame() {
       <TimerBar />
       <div className="row row-wrap">
         <span className="tag">{question.category}</span>
-        <span className="tag">{DIFFICULTY[question.difficulty]}</span>
+        <span className={isStar ? 'tag tag-star' : 'tag'}>{DIFFICULTY[question.difficulty]}</span>
         {streak > 1 && <span className="tag tag-strong">{streak} richtig in Folge</span>}
       </div>
 
-      <Balloon game="quiz_champ">
-        <h2>{question.question}</h2>
-      </Balloon>
+      <div className={isStar ? 'star-frame' : undefined}>
+        <Balloon game="quiz_champ">
+          <h2>{question.question}</h2>
+        </Balloon>
+      </div>
 
       <div className="choices choices-2">
         {question.options.map((option, index) => (

@@ -79,7 +79,8 @@ export class GameManager {
     gameType: GameType,
     playerIds: string[],
     settings: { roundCount: number; timePerRound: number },
-    onEvent: GameEventCallback
+    onEvent: GameEventCallback,
+    playedQuestions?: Set<string>
   ): BaseGameEngine | null {
     const EngineClass = GAME_ENGINES[gameType];
 
@@ -92,6 +93,7 @@ export class GameManager {
       roomId,
       playerIds,
       settings,
+      playedQuestions,
     };
 
     const engine = new EngineClass(config, onEvent);
