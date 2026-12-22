@@ -77,7 +77,6 @@ export class RoomManager {
       score: 0,
       joinedAt: Date.now(),
       reconnectToken: randomUUID(),
-      requiresToken: false,
     };
 
     const roomSettings: RoomSettings = {
@@ -138,14 +137,13 @@ export class RoomManager {
     const player: Player = {
       id: playerId,
       name: playerName,
-      avatarColor: getRandomAvatarColor(),
+      avatarColor: getRandomAvatarColor([...room.players.values()].map((p) => p.avatarColor)),
       isHost: false,
       isConnected: true,
       isReady: false,
       score: 0,
       joinedAt: Date.now(),
       reconnectToken: randomUUID(),
-      requiresToken: false,
     };
 
     room.players.set(playerId, player);

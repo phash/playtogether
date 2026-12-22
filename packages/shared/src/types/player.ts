@@ -12,7 +12,6 @@ export interface Player {
   score: number;
   joinedAt: number;
   reconnectToken: string; // nur dem Spieler selbst bekannt
-  requiresToken: boolean; // false: Client kennt keine Tokens (Android), der Name genügt
 }
 
 export interface PlayerCreate {
@@ -44,6 +43,9 @@ export const AVATAR_COLORS = [
   '#85C1E9', // Hellblau
 ] as const;
 
-export function getRandomAvatarColor(): string {
-  return AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)];
+/** Wählt eine Farbe, die im Raum noch frei ist, solange es eine gibt */
+export function getRandomAvatarColor(taken: string[] = []): string {
+  const free = AVATAR_COLORS.filter((color) => !taken.includes(color));
+  const colors = free.length > 0 ? free : AVATAR_COLORS;
+  return colors[Math.floor(Math.random() * colors.length)];
 }

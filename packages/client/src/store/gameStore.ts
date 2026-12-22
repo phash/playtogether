@@ -44,7 +44,6 @@ interface SessionEndedData {
 /** Zugang zum laufenden Raum. sessionStorage überlebt den Reload, gilt aber nur für diesen Tab. */
 interface SavedSession {
   code: string;
-  playerName: string;
   reconnectToken: string;
 }
 
@@ -192,7 +191,6 @@ export const useGameStore = create<GameStore>((set, get) => ({
         playerName,
         gameType,
         settings,
-        usesReconnectToken: true,
       },
     };
     socket.emit('message', message);
@@ -207,7 +205,6 @@ export const useGameStore = create<GameStore>((set, get) => ({
       payload: {
         code: code.toUpperCase(),
         playerName,
-        usesReconnectToken: true,
       },
     };
     socket.emit('message', message);
@@ -313,8 +310,7 @@ function handleServerMessage(
     case 'room_joined':
       {
         const { room, playerId, reconnectToken } = message.payload;
-        const playerName = room.players.find((p) => p.id === playerId)?.name ?? get().playerName;
-        saveSession({ code: room.code, playerName, reconnectToken });
+        saveSession({ code: room.code, reconnectToken });
         stopCountdown(set, get);
         set({ room, playerId, error: null, isRestoring: false, ...EMPTY_SCREENS });
       }

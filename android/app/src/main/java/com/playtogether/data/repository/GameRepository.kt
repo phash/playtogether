@@ -73,16 +73,16 @@ class GameRepository @Inject constructor(
         scope.launch {
             try {
                 val savedCode = userPreferences.getLastRoomCode()
-                val savedName = userPreferences.getPlayerName()
-                if (savedCode != null && savedName != null) {
-                    Log.d(TAG, "Restored saved room info: code=$savedCode, name=$savedName")
+                val savedToken = userPreferences.getReconnectToken()
+                if (savedCode != null && savedToken != null) {
+                    Log.d(TAG, "Restored saved room info: code=$savedCode")
                     socketClient.lastRoomCode = savedCode
-                    socketClient.lastPlayerName = savedName
+                    socketClient.lastReconnectToken = savedToken
                     // If socket is already connected (race condition after process death),
                     // attempt reconnect immediately
                     if (connectionState.value == ConnectionState.CONNECTED) {
                         Log.d(TAG, "Socket already connected, attempting immediate reconnect to room $savedCode")
-                        socketClient.reconnect(savedCode, savedName)
+                        socketClient.reconnect(savedCode, savedToken)
                     }
                 }
             } catch (e: Exception) {
@@ -91,12 +91,12 @@ class GameRepository @Inject constructor(
         }
     }
 
-    private fun persistRoomCode(code: String?) {
+    private fun persistRoom(code: String?, reconnectToken: String?) {
         scope.launch {
             try {
-                userPreferences.saveLastRoomCode(code)
+                userPreferences.saveLastRoom(code, reconnectToken)
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to persist room code", e)
+                Log.e(TAG, "Failed to persist room", e)
             }
         }
     }
@@ -147,7 +147,8 @@ class GameRepository @Inject constructor(
                 _playerId.value = message.payload.getString("playerId")
                 // Store for auto-reconnect (in-memory + persistent)
                 socketClient.lastRoomCode = room.code
-                persistRoomCode(room.code)
+                socketClient.lastReconnectToken = message.payload.getString("reconnectToken")
+                persistRoom(room.code, socketClient.lastReconnectToken)
                 intentionallyLeft = false
                 Log.d(TAG, "Room ${room.code}: ${message.type} (status=${room.status})")
             }
@@ -227,8 +228,8 @@ class GameRepository @Inject constructor(
                 if (errorCode == "RECONNECT_FAILED") {
                     Log.d(TAG, "Reconnect failed - room may no longer exist")
                     socketClient.lastRoomCode = null
-                    socketClient.lastPlayerName = null
-                    persistRoomCode(null)
+                    socketClient.lastReconnectToken = null
+                    persistRoom(null, null)
                     _room.value = null
                     _playerId.value = null
                     _gameState.value = null
@@ -314,13 +315,11 @@ class GameRepository @Inject constructor(
     fun disconnect() = socketClient.disconnect()
 
     fun createRoom(playerName: String, gameType: String) {
-        socketClient.lastPlayerName = playerName
         intentionallyLeft = false
         socketClient.createRoom(playerName, gameType)
     }
 
     fun joinRoom(code: String, playerName: String) {
-        socketClient.lastPlayerName = playerName
         intentionallyLeft = false
         socketClient.joinRoom(code, playerName)
     }
@@ -329,8 +328,8 @@ class GameRepository @Inject constructor(
         intentionallyLeft = true
         socketClient.leaveRoom()
         socketClient.lastRoomCode = null
-        socketClient.lastPlayerName = null
-        persistRoomCode(null)
+        socketClient.lastReconnectToken = null
+        persistRoom(null, null)
         _room.value = null
         _playerId.value = null
         _gameState.value = null

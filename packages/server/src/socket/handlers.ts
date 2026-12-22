@@ -142,7 +142,6 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
       playerName: string;
       gameType: any;
       settings?: any;
-      usesReconnectToken?: boolean;
     }) {
       try {
         const { room, playerId } = roomManager.createRoom(
@@ -151,7 +150,6 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
           payload.settings
         );
 
-        room.players.get(playerId)!.requiresToken = payload.usesReconnectToken === true;
         attach(room.id, playerId);
 
         send({
@@ -167,11 +165,7 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
       }
     }
 
-    function handleJoinRoom(payload: {
-      code: string;
-      playerName: string;
-      usesReconnectToken?: boolean;
-    }) {
+    function handleJoinRoom(payload: { code: string; playerName: string }) {
       try {
         const result = roomManager.joinRoom(
           payload.code.toUpperCase(),
@@ -185,7 +179,6 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
 
         const { room, playerId } = result;
 
-        room.players.get(playerId)!.requiresToken = payload.usesReconnectToken === true;
         attach(room.id, playerId);
 
         send({
@@ -335,7 +328,7 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
     // RECONNECT HANDLER
     // ============================================
 
-    function handleReconnect(payload: { code: string; playerName: string; reconnectToken?: string }) {
+    function handleReconnect(payload: { code: string; reconnectToken: string }) {
       try {
         const room = roomManager.getRoomByCode(payload.code.toUpperCase());
         if (!room) {
@@ -343,18 +336,13 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
           return;
         }
 
-        // Mit Token ist der Spieler eindeutig, auch wenn der alte Socket noch
-        // als verbunden gilt. Der Name genügt nur bei Clients ohne Token (Android).
-        const reconnectedPlayerId = [...room.players.values()].find((player) =>
-          payload.reconnectToken
-            ? player.reconnectToken === payload.reconnectToken
-            : !player.requiresToken &&
-              !player.isConnected &&
-              player.name.toLowerCase() === payload.playerName.toLowerCase()
+        // Nur das Token weist den Spieler aus, Name und Code kennt der ganze Raum.
+        // Es gilt auch, wenn der alte Socket noch als verbunden gilt.
+        const reconnectedPlayerId = [...room.players.values()].find(
+          (player) => player.reconnectToken === payload.reconnectToken
         )?.id;
 
         if (!reconnectedPlayerId) {
-          // No disconnected player found with this name - treat as normal join
           sendError('RECONNECT_FAILED', 'Kein getrennter Spieler gefunden');
           return;
         }
