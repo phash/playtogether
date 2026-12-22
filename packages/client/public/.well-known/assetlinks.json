@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "de.mr_development.zockadoo",
+      "sha256_cert_fingerprints": [
+        "44:23:4A:9E:6E:13:F8:49:4C:57:C3:E7:9A:7A:B2:F1:4A:11:CC:B3:6D:2E:79:79:F8:76:89:D9:11:A9:AB:61"
+      ]
+    }
+  }
+]
