@@ -14,13 +14,14 @@ export interface RecordedEvent {
 export function startEngine(
   gameType: GameType,
   playerIds: string[],
-  settings: { roundCount: number; timePerRound: number } = { roundCount: 2, timePerRound: 20 }
+  settings: { roundCount: number; timePerRound: number } = { roundCount: 2, timePerRound: 20 },
+  playedQuestions?: Set<string>
 ) {
   const events: RecordedEvent[] = [];
   const manager = new GameManager();
   const engine = manager.createGameWithSettings('room', gameType, playerIds, settings, (event, data) => {
     events.push({ event, data: structuredClone(data) });
-  }) as BaseGameEngine;
+  }, playedQuestions) as BaseGameEngine;
   engine.start();
 
   return {

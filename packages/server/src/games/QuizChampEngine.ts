@@ -3,6 +3,7 @@
  *
  * Jede Runde wird eine zufällige Frage mit 4 Optionen gestellt.
  * 20 Sekunden Timer. Richtige Antwort: 100 * Speed-Bonus.
+ * Schwere Fragen sind Sternfragen und geben 200 * Speed-Bonus.
  * Streak-Bonus: 3 korrekte in Folge = +25, 5+ = +50.
  * Falsche Antwort setzt den Streak zurück.
  */
@@ -23,8 +24,18 @@ import {
   shuffleArray,
 } from '@playtogether/shared';
 
+const BASE_POINTS = 100;
+const STAR_POINTS = 200;
+
+/** Je volle 5 Runden kommt eine Sternfrage */
+const STAR_INTERVAL = 5;
+
+const STAR_QUESTIONS = QUIZ_CHAMP_QUESTIONS.filter((q) => q.difficulty === 'hard');
+const NORMAL_QUESTIONS = QUIZ_CHAMP_QUESTIONS.filter((q) => q.difficulty !== 'hard');
+
 export class QuizChampEngine extends BaseGameEngine {
-  private questions: QuizChampQuestion[] = [];
+  private questions: QuizChampQuestion[];
+  private playedQuestions: Set<string>;
   private currentQuestion?: QuizChampQuestion;
   private playerAnswers: Map<string, number | null> = new Map();
   private questionStartTime: number = 0;
@@ -35,16 +46,52 @@ export class QuizChampEngine extends BaseGameEngine {
   constructor(config: GameEngineConfig, onEvent: GameEventCallback) {
     super(config, onEvent);
 
-    // Zufällige Fragen auswählen
-    this.questions = shuffleArray([...QUIZ_CHAMP_QUESTIONS]).slice(
-      0,
-      config.settings.roundCount
-    );
+    this.playedQuestions = config.playedQuestions ?? new Set();
+    this.questions = this.pickQuestions(config.settings.roundCount);
 
     // Streaks initialisieren
     for (const playerId of this.playerIds) {
       this.streaks.set(playerId, 0);
     }
+  }
+
+  /**
+   * Stellt die Fragen zusammen. In jedem Block von 5 Runden liegt eine
+   * Sternfrage auf Runde 2 bis 5, also nie zuerst und nie zwei hintereinander.
+   */
+  private pickQuestions(roundCount: number): QuizChampQuestion[] {
+    const starCount = Math.floor(roundCount / STAR_INTERVAL);
+    const picked = this.draw(NORMAL_QUESTIONS, roundCount - starCount);
+
+    this.draw(STAR_QUESTIONS, starCount).forEach((question, block) => {
+      const offset = 1 + Math.floor(Math.random() * (STAR_INTERVAL - 1));
+      picked.splice(block * STAR_INTERVAL + offset, 0, question);
+    });
+    return picked.map((question) => this.shuffleOptions(question));
+  }
+
+  /**
+   * Zieht Fragen, die in dieser Session noch nicht dran waren. Reichen sie
+   * nicht, beginnt der Pool von vorn.
+   */
+  private draw(pool: QuizChampQuestion[], count: number): QuizChampQuestion[] {
+    const picked = shuffleArray(pool.filter((q) => !this.playedQuestions.has(q.id))).slice(0, count);
+    if (picked.length < count) {
+      pool.forEach((q) => this.playedQuestions.delete(q.id));
+      const rest = shuffleArray(pool.filter((q) => !picked.includes(q)));
+      picked.push(...rest.slice(0, count - picked.length));
+    }
+    return picked;
+  }
+
+  /** Die richtigen Antworten stehen im Datenbestand meist auf B oder C */
+  private shuffleOptions(question: QuizChampQuestion): QuizChampQuestion {
+    const order = shuffleArray(question.options.map((_, index) => index));
+    return {
+      ...question,
+      options: order.map((index) => question.options[index]),
+      correctIndex: order.indexOf(question.correctIndex),
+    };
   }
 
   getGameType(): GameType {
@@ -59,6 +106,7 @@ export class QuizChampEngine extends BaseGameEngine {
 
   protected startRound(): void {
     this.currentQuestion = this.questions[this.currentRound - 1];
+    this.playedQuestions.add(this.currentQuestion.id);
     this.questionStartTime = Date.now();
 
     // Antworten und Ergebnisse zurücksetzen
@@ -81,16 +129,16 @@ export class QuizChampEngine extends BaseGameEngine {
 
   handleAction(action: GameAction): void {
     if (action.action === 'answer' && this.phase === 'active') {
-      this.handleAnswer(action.playerId, action.data as { answerIndex: number });
+      this.handleAnswer(action.playerId, (action.data as { answerIndex?: unknown } | undefined)?.answerIndex);
     }
   }
 
-  private handleAnswer(playerId: string, data: { answerIndex: number }): void {
+  private handleAnswer(playerId: string, answerIndex: unknown): void {
     // Nur wenn noch nicht geantwortet
     if (this.playerAnswers.get(playerId) !== null) return;
 
-    const { answerIndex } = data;
-    if (answerIndex < 0 || answerIndex > 3) return;
+    // Der Wert kommt ungeprüft vom Client
+    if (typeof answerIndex !== 'number' || ![0, 1, 2, 3].includes(answerIndex)) return;
 
     this.playerAnswers.set(playerId, answerIndex);
     this.answerTimestamps.set(playerId, Date.now());
@@ -143,7 +191,8 @@ export class QuizChampEngine extends BaseGameEngine {
     this.phase = 'reveal';
     this.clearAllTimers();
 
-    const correctIndex = this.currentQuestion!.correctIndex;
+    const { correctIndex, difficulty } = this.currentQuestion!;
+    const basePoints = difficulty === 'hard' ? STAR_POINTS : BASE_POINTS;
     const maxTimeMs = this.settings.timePerRound * 1000;
 
     // Ergebnisse berechnen
@@ -157,7 +206,7 @@ export class QuizChampEngine extends BaseGameEngine {
         const playerAnswerTime = this.answerTimestamps.get(playerId) || Date.now();
         const answerTimeMs = playerAnswerTime - this.questionStartTime;
         const timeLeftMs = Math.max(0, maxTimeMs - answerTimeMs);
-        let points = this.calculateSpeedScore(100, timeLeftMs, maxTimeMs);
+        let points = this.calculateSpeedScore(basePoints, timeLeftMs, maxTimeMs);
 
         // Streak-Bonus
         let streakBonus = 0;

@@ -37,6 +37,14 @@ describe('Quiz Champ Fragen', () => {
     expect(uniqueIds.size).toBe(ids.length);
   });
 
+  it('sollte keine Frage und keine Antwort innerhalb einer Frage doppelt haben', () => {
+    const questions = QUIZ_CHAMP_QUESTIONS.map((q) => q.question.toLowerCase());
+    expect(new Set(questions).size).toBe(questions.length);
+    for (const q of QUIZ_CHAMP_QUESTIONS) {
+      expect(new Set(q.options).size, q.question).toBe(4);
+    }
+  });
+
   it('sollte verschiedene Kategorien haben', () => {
     const categories = new Set(QUIZ_CHAMP_QUESTIONS.map((q) => q.category));
     expect(categories.size).toBeGreaterThan(3);

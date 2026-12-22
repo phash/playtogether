@@ -21,7 +21,7 @@ const MIN_SESSION_PLAYERS = 2;
 
 interface GameEndedData {
   finalScores: Record<string, number>;
-  winner: string;
+  winners: string[];
 }
 
 interface Session {
@@ -30,6 +30,7 @@ interface Session {
   countdownEndsAt: number;
   /** Letztes Ergebnis bzw. Voting-Resultat, zum Nachsenden beim Wiederverbinden */
   lastScreen: ServerMessage | null;
+  playedQuestions: Set<string>;
 }
 
 export class SessionManager {
@@ -71,6 +72,7 @@ export class SessionManager {
       timeouts: new Set(),
       countdownEndsAt: 0,
       lastScreen: null,
+      playedQuestions: new Set(),
     });
 
     this.startCountdown(room, room.gameType);
@@ -250,7 +252,8 @@ export class SessionManager {
         } else {
           this.broadcast(room.id, { type: event, payload: data } as ServerMessage);
         }
-      }
+      },
+      this.sessions.get(room.id)?.playedQuestions
     );
     engine?.start();
   }
@@ -276,7 +279,7 @@ export class SessionManager {
     session.votes.addGameScores(data.finalScores);
 
     this.rooms.updateRoomStatus(room.id, 'results');
-    session.votes.emitGameResults(data.finalScores, data.winner);
+    session.votes.emitGameResults(data.finalScores, data.winners);
 
     this.schedule(room.id, RESULTS_MS, () => this.startVoting(room));
   }

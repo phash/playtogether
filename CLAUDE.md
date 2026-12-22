@@ -107,7 +107,9 @@ To add a new game:
 
 ### Scoring System
 - `calculateSpeedScore(base, timeLeftMs, maxTimeMs)` in `BaseGameEngine` for speed bonuses (1.0-2.0x)
-- Quiz Champ: streak bonuses (+25 at 3 correct, +50 at 5+)
+- Quiz Champ: streak bonuses (+25 at 3 correct, +50 at 5+); hard questions are star questions with 200 instead of 100 base points, one per 5 rounds
+- `SessionManager` keeps the quiz questions already asked, so none repeats within a session until its pool is used up
+- Ties: `winners` lists every top scorer, equal scores share a rank
 - Game-specific stats stored as JSON in `UserStats.gameSpecificStats`
 
 ### Database (Prisma + PostgreSQL)
@@ -157,7 +159,7 @@ Key variables in `.env` (see `.env.example`):
 
 ### Game Content
 Content data in `packages/shared/src/data/gameContent.ts`:
-- 145 quiz questions (8 categories, 3 difficulty levels)
+- 245 quiz questions (8 categories, 3 difficulty levels)
 - 91 either/or questions (7 categories)
 - 150 German words (easy/medium/hard) for Anagramme, Hangman, Gluecksrad
 - 100 Gluecksrad phrases (7 categories)

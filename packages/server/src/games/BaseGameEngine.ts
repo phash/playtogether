@@ -12,6 +12,8 @@ export interface GameEngineConfig {
     roundCount: number;
     timePerRound: number;
   };
+  /** In dieser Session schon gestellte Fragen (IDs), von der Engine ergänzt */
+  playedQuestions?: Set<string>;
 }
 
 export interface GameAction {
@@ -177,22 +179,14 @@ export abstract class BaseGameEngine {
     this.emitGameState();
     this.emit('game_ended', {
       finalScores: this.getScoresObject(),
-      winner: this.getWinner(),
+      winners: this.getWinners(),
     });
   }
 
-  protected getWinner(): string | null {
-    let maxScore = -1;
-    let winner: string | null = null;
-
-    for (const [playerId, score] of this.scores) {
-      if (score > maxScore) {
-        maxScore = score;
-        winner = playerId;
-      }
-    }
-
-    return winner;
+  /** Alle Spieler mit der höchsten Punktzahl, bei Gleichstand mehrere */
+  protected getWinners(): string[] {
+    const maxScore = Math.max(...this.scores.values());
+    return [...this.scores].filter(([, score]) => score === maxScore).map(([playerId]) => playerId);
   }
 
   /**
