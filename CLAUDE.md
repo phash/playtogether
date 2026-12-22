@@ -160,6 +160,7 @@ Runs at https://playtogether.musikersuche.org, in `/opt/playtogether` on the VPS
 ## Privacy
 
 - The policy is `packages/client/public/datenschutz.html`, served at `/datenschutz`. It must match the code: whoever stores or logs new player data updates it.
+- The account API (`/api/auth`, `/api/friends`, ...) only exists with `ACCOUNTS_ENABLED=true`; the client has no sign-in and does not link to `/friends`
 - Never log player names or IP addresses. Without an account nothing about a player is written to the database.
 
 ## Native Android App (`android/`)
