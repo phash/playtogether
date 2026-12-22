@@ -135,7 +135,7 @@ curl http://localhost/health
 ### Klassische Spiele
 | Spiel | Spieler | Beschreibung |
 |-------|---------|--------------|
-| Quiz Champ | 2-8 | 145 Fragen, 20s Timer, Streak-Bonus |
+| Quiz Champ | 2-8 | 245 Fragen, 20s Timer, Streak-Bonus |
 | Tic Tac Toe | 2-8 | Klassisches Strategiespiel im Turniermodus |
 | Schere Stein Papier | 2-16 | Turnier-Paarungen |
 | Reaktions-Test | 2-8 | Reagiere so schnell wie moeglich auf das Signal |

@@ -159,7 +159,7 @@ Key variables in `.env` (see `.env.example`):
 
 ### Game Content
 Content data in `packages/shared/src/data/gameContent.ts`:
-- 145 quiz questions (8 categories, 3 difficulty levels)
+- 245 quiz questions (8 categories, 3 difficulty levels)
 - 91 either/or questions (7 categories)
 - 150 German words (easy/medium/hard) for Anagramme, Hangman, Gluecksrad
 - 100 Gluecksrad phrases (7 categories)
