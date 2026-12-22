@@ -129,6 +129,7 @@ export class RockPaperScissorsEngine extends BaseGameEngine {
       totalRounds: this.bestOf,
       phase: this.phase,
       timeRemaining: this.settings.timePerRound,
+      timeLimit: this.settings.timePerRound,
       scores: this.getScoresObject(),
       matches: safeMatches,
       currentMatchIndex: this.currentMatchIndex,

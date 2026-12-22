@@ -195,6 +195,7 @@ export class ReactionTestEngine extends BaseGameEngine {
       totalRounds: this.settings.roundCount,
       phase: this.phase,
       timeRemaining: this.settings.timePerRound,
+      timeLimit: this.settings.timePerRound,
       scores: this.getScoresObject(),
       signalActive: this.signalActive,
       reactionTimes: reactionTimesObj,

@@ -41,10 +41,41 @@ interface SessionEndedData {
   gamesPlayed: number;
 }
 
+/** Zugang zum laufenden Raum. sessionStorage überlebt den Reload, gilt aber nur für diesen Tab. */
+interface SavedSession {
+  code: string;
+  playerName: string;
+  reconnectToken: string;
+}
+
+const SESSION_KEY = 'playtogether.session';
+
+function loadSession(): SavedSession | null {
+  try {
+    const session = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null') as SavedSession | null;
+    // Ein Einladungslink zu einem anderen Raum geht vor
+    const invite = new URLSearchParams(window.location.search).get('join');
+    if (invite && invite.toUpperCase() !== session?.code) return null;
+    return session;
+  } catch {
+    return null;
+  }
+}
+
+function saveSession(session: SavedSession): void {
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+}
+
+function clearSession(): void {
+  sessionStorage.removeItem(SESSION_KEY);
+}
+
 interface GameStore {
   // Connection
   socket: Socket | null;
   isConnected: boolean;
+  /** Wiederverbinden läuft, der Raum ist noch nicht bestätigt */
+  isRestoring: boolean;
   connect: () => void;
   disconnect: () => void;
 
@@ -89,6 +120,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   // Initial state
   socket: null,
   isConnected: false,
+  isRestoring: loadSession() !== null,
   playerId: null,
   playerName: localStorage.getItem('playerName') || '',
   room: null,
@@ -114,17 +146,11 @@ export const useGameStore = create<GameStore>((set, get) => ({
       console.log('🔌 Verbunden mit Server');
       set({ isConnected: true });
 
-      // Auto-reconnect: if we had a room, try to rejoin
-      const { room, playerName } = get();
-      if (room && playerName) {
-        console.log(`🔄 Versuche Reconnect zu Raum ${room.code}...`);
-        const message: ClientMessage = {
-          type: 'reconnect',
-          payload: {
-            code: room.code,
-            playerName,
-          },
-        };
+      // Nach Verbindungsabbruch oder Reload zurück in den Raum
+      const session = loadSession();
+      if (session) {
+        set({ isRestoring: true });
+        const message: ClientMessage = { type: 'reconnect', payload: session };
         socket.emit('message', message);
       }
     });
@@ -189,23 +215,11 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const { socket } = get();
     if (!socket) return;
 
-    const interval = get().countdownInterval;
-    if (interval) clearInterval(interval);
-
     const message: ClientMessage = { type: 'leave_room' };
     socket.emit('message', message);
-    set({
-      room: null,
-      playerId: null,
-      gameState: null,
-      timerValue: null,
-      countdownInterval: null,
-      gameResultsData: null,
-      voteData: null,
-      voteResultData: null,
-      sessionEndedData: null,
-      myVote: null,
-    });
+    clearSession();
+    stopCountdown(set, get);
+    set({ room: null, playerId: null, ...EMPTY_SCREENS });
   },
 
   setReady: (ready: boolean) => {
@@ -270,6 +284,23 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 }));
 
+/** Alles, was zu einem einzelnen Bildschirm der Session gehört */
+const EMPTY_SCREENS = {
+  gameState: null,
+  timerValue: null,
+  gameResultsData: null,
+  voteData: null,
+  voteResultData: null,
+  sessionEndedData: null,
+  myVote: null,
+};
+
+function stopCountdown(set: (state: Partial<GameStore>) => void, get: () => GameStore) {
+  const interval = get().countdownInterval;
+  if (interval) clearInterval(interval);
+  set({ countdown: null, countdownInterval: null });
+}
+
 function handleServerMessage(
   message: ServerMessage,
   set: (state: Partial<GameStore>) => void,
@@ -278,19 +309,17 @@ function handleServerMessage(
   switch (message.type) {
     case 'room_created':
     case 'room_joined':
-      set({
-        room: message.payload.room,
-        playerId: message.payload.playerId,
-        error: null,
-        gameResultsData: null,
-        voteData: null,
-        voteResultData: null,
-        sessionEndedData: null,
-        myVote: null,
-      });
+      {
+        const { room, playerId, reconnectToken } = message.payload;
+        const playerName = room.players.find((p) => p.id === playerId)?.name ?? get().playerName;
+        saveSession({ code: room.code, playerName, reconnectToken });
+        stopCountdown(set, get);
+        set({ room, playerId, error: null, isRestoring: false, ...EMPTY_SCREENS });
+      }
       break;
 
     case 'room_updated':
+      if (message.payload.room.status === 'waiting') stopCountdown(set, get);
       set({ room: message.payload.room });
       break;
 
@@ -352,51 +381,62 @@ function handleServerMessage(
       break;
     }
 
-    case 'player_disconnected': {
-      console.log(`⏳ Spieler ${(message.payload as any).playerName} getrennt`);
-      break;
-    }
-
+    case 'player_disconnected':
     case 'player_reconnected': {
-      console.log(`🔄 Spieler ${(message.payload as any).playerName} wiederverbunden`);
+      const { room } = get();
+      if (room) {
+        const isConnected = message.type === 'player_reconnected';
+        set({
+          room: {
+            ...room,
+            players: room.players.map((p) =>
+              p.id === message.payload.playerId ? { ...p, isConnected } : p
+            ),
+          },
+        });
+      }
       break;
     }
 
     case 'game_starting': {
-      const existingInterval = get().countdownInterval;
-      if (existingInterval) clearInterval(existingInterval);
+      stopCountdown(set, get);
 
-      const countdown = message.payload.countdown;
+      const { countdown, gameType } = message.payload;
       const interval = setInterval(() => {
         const current = get().countdown;
         if (current && current > 1) {
           set({ countdown: current - 1 });
         } else {
-          clearInterval(interval);
-          set({ countdown: null, countdownInterval: null });
+          stopCountdown(set, get);
         }
       }, 1000);
 
+      const { room } = get();
       set({
+        ...EMPTY_SCREENS,
         countdown,
         countdownInterval: interval,
-        gameResultsData: null,
-        voteData: null,
-        voteResultData: null,
-        myVote: null,
+        room: room && { ...room, gameType, status: 'starting' },
       });
       break;
     }
 
-    case 'game_state':
-      set({ gameState: message.payload.state, countdown: null, gameResultsData: null });
-      {
-        const { room } = get();
-        if (room && room.status !== 'playing') {
-          set({ room: { ...room, status: 'playing' } });
-        }
-      }
+    case 'game_state': {
+      if (get().countdown !== null) stopCountdown(set, get);
+
+      const { state } = message.payload;
+      const { room } = get();
+      set({
+        gameState: state,
+        gameResultsData: null,
+        // Der Spielstand bestimmt, welches Spiel läuft
+        room:
+          room && (room.status !== 'playing' || room.gameType !== state.type)
+            ? { ...room, gameType: state.type, status: 'playing' }
+            : room,
+      });
       break;
+    }
 
     case 'game_ended':
       // Just clear game state, don't set finished — results screen will follow
@@ -427,7 +467,8 @@ function handleServerMessage(
           votedCount: 0,
         },
         gameResultsData: null,
-        myVote: null,
+        voteResultData: null,
+        myVote: message.payload.myVote ?? null,
       });
       {
         const currentRoom = get().room;
@@ -490,6 +531,12 @@ function handleServerMessage(
 
     case 'error':
       set({ error: message.payload.message });
+      if (get().isRestoring || message.payload.code === 'SESSION_TAKEN') {
+        // Der Raum ist weg oder gehört jetzt einem anderen Fenster
+        clearSession();
+        stopCountdown(set, get);
+        set({ isRestoring: false, room: null, playerId: null, ...EMPTY_SCREENS });
+      }
       console.error('Server error:', message.payload);
       break;
 

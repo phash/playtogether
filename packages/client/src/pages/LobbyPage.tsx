@@ -5,23 +5,24 @@
 import { useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useGameStore } from '../store/gameStore';
+import Countdown from '../components/Countdown';
 import { getGameInfo } from '@playtogether/shared';
 
 export default function LobbyPage() {
   const navigate = useNavigate();
   const { code } = useParams<{ code: string }>();
-  const { room, playerId, countdown, leaveRoom, startGame, setReady } = useGameStore();
+  const { room, isRestoring, playerId, countdown, leaveRoom, startGame, setReady } = useGameStore();
 
   // Redirect wenn kein Raum
   useEffect(() => {
-    if (!room) {
+    if (!room && !isRestoring) {
       navigate('/');
     }
-  }, [room, navigate]);
+  }, [room, isRestoring, navigate]);
 
   // Redirect zu Spiel wenn es losgeht
   useEffect(() => {
-    if (room?.status === 'playing' || room?.status === 'results' || room?.status === 'voting') {
+    if (room?.status === 'playing' || room?.status === 'results' || room?.status === 'voting' || room?.status === 'finished') {
       navigate(`/game/${code}`);
     }
   }, [room?.status, code, navigate]);
@@ -69,25 +70,7 @@ export default function LobbyPage() {
 
   // Countdown Anzeige
   if (countdown !== null) {
-    return (
-      <div
-        className="container"
-        style={{
-          paddingTop: '4rem',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          minHeight: '80vh',
-        }}
-      >
-        <p className="text-secondary mb-2">Spiel startet in</p>
-        <div className="countdown">{countdown}</div>
-        <p className="mt-2" style={{ fontSize: '1.5rem' }}>
-          {gameInfo?.icon} {gameInfo?.name}
-        </p>
-      </div>
-    );
+    return <Countdown />;
   }
 
   return (

@@ -7,7 +7,7 @@ import type { GameType, GameState } from './game.js';
 
 export type RoomStatus = 'waiting' | 'starting' | 'playing' | 'results' | 'voting' | 'finished';
 
-// Playlist-Item für mehrere Spiele hintereinander (kept for RoomManager compatibility)
+// Playlist-Item für mehrere Spiele hintereinander (nur noch vom PlaylistManager genutzt)
 export interface PlaylistItem {
   gameType: GameType;
   roundCount: number;
@@ -26,8 +26,6 @@ export interface Room {
   createdAt: number;
   settings: RoomSettings;
   gameState?: GameState;
-  playlist: PlaylistItem[];
-  currentPlaylistIndex: number;
 }
 
 export interface RoomSettings {

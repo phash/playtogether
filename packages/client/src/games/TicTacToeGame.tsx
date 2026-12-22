@@ -3,6 +3,7 @@
  */
 
 import { useGameStore } from '../store/gameStore';
+import TimerBar from '../components/TimerBar';
 import type { TicTacToeGameState, TicTacToeMatch } from '@playtogether/shared';
 
 // Winning line combinations
@@ -44,15 +45,6 @@ export default function TicTacToeGame() {
   const getPlayerName = (id: string) => {
     return players.find((p) => p.id === id)?.name || 'Unbekannt';
   };
-
-  // Timer bar
-  const maxTime = room.settings.timePerRound || 10;
-  const timerPercent = Math.max(0, (state.timeRemaining / maxTime) * 100);
-  const timerColor = timerPercent > 50
-    ? 'var(--success)'
-    : timerPercent > 25
-      ? 'var(--warning)'
-      : 'var(--error)';
 
   const handlePlace = (position: number) => {
     sendGameAction('place', { position });
@@ -143,23 +135,7 @@ export default function TicTacToeGame() {
 
   return (
     <div className="fade-in" style={{ paddingBottom: '80px' }}>
-      {/* Timer Bar */}
-      <div style={{
-        width: '100%',
-        height: '4px',
-        background: 'var(--surface-light)',
-        borderRadius: '2px',
-        marginBottom: '1rem',
-        overflow: 'hidden',
-      }}>
-        <div style={{
-          width: `${timerPercent}%`,
-          height: '100%',
-          background: timerColor,
-          borderRadius: '2px',
-          transition: 'width 1s linear',
-        }} />
-      </div>
+      <TimerBar />
 
       {/* Tournament info */}
       {state.mode === 'tournament' && (

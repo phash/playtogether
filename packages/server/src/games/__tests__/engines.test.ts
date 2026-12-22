@@ -291,6 +291,15 @@ describe.each([
   ['word_guess', 'explainerId'],
   ['emoji_draw', 'drawerId'],
 ] as const)('%s', (type, role) => {
+  it('verrät das Wort während der Runde nur dem Erklärer', () => {
+    const game = startEngine(type, ['a', 'b', 'c', 'd'], { roundCount: 2, timePerRound: 60 });
+    const word = secret(game).word;
+    expect((game.engine.getStateFor('a') as any).word).toBe(word);
+    expect((game.engine.getStateFor('b') as any).word).toBe('');
+    vi.advanceTimersByTime(60_000);
+    expect((game.engine.getStateFor('b') as any).word).toBe(word);
+  });
+
   it('belohnt Rater und Erklärer und wechselt die Rolle', () => {
     const game = startEngine(type, ['a', 'b', 'c', 'd'], { roundCount: 5, timePerRound: 60 });
     const word = secret(game).word;

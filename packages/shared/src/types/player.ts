@@ -11,6 +11,7 @@ export interface Player {
   isReady: boolean;
   score: number;
   joinedAt: number;
+  reconnectToken: string; // nur dem Spieler selbst bekannt
 }
 
 export interface PlayerCreate {
@@ -23,6 +24,7 @@ export interface PlayerState {
   name: string;
   avatarColor: string;
   isHost: boolean;
+  isConnected: boolean;
   score: number;
   isReady: boolean;
 }

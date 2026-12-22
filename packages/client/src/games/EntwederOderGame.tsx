@@ -3,10 +3,11 @@
  */
 
 import { useGameStore } from '../store/gameStore';
+import TimerBar from '../components/TimerBar';
 import type { EntwederOderGameState } from '@playtogether/shared';
 
 export default function EntwederOderGame() {
-  const { gameState, sendGameAction, room, playerId, timerValue } = useGameStore();
+  const { gameState, sendGameAction, room, playerId } = useGameStore();
   const state = gameState as EntwederOderGameState;
 
   if (!state || !room || !playerId) {
@@ -21,16 +22,6 @@ export default function EntwederOderGame() {
   const players = room.players;
   const myVote = state.votes[playerId];
   const hasVoted = myVote !== undefined && myVote !== null;
-
-  // Timer bar
-  const maxTime = room.settings.timePerRound || 15;
-  const currentTime = timerValue ?? maxTime;
-  const timerPercent = Math.max(0, (currentTime / maxTime) * 100);
-  const timerColor = timerPercent > 60
-    ? 'var(--success)'
-    : timerPercent > 30
-      ? 'var(--warning)'
-      : 'var(--error)';
 
   const handleVote = (choice: 'A' | 'B') => {
     if (hasVoted || state.phase !== 'active') return;
@@ -102,23 +93,7 @@ export default function EntwederOderGame() {
 
     return (
       <div className="fade-in" style={{ paddingBottom: '80px' }}>
-        {/* Timer Bar */}
-        <div style={{
-          width: '100%',
-          height: '4px',
-          background: 'var(--surface-light)',
-          borderRadius: '2px',
-          marginBottom: '1rem',
-          overflow: 'hidden',
-        }}>
-          <div style={{
-            width: `${timerPercent}%`,
-            height: '100%',
-            background: timerColor,
-            borderRadius: '2px',
-            transition: 'width 1s linear',
-          }} />
-        </div>
+        <TimerBar />
 
         {/* Category */}
         {question.category && (
@@ -226,23 +201,7 @@ export default function EntwederOderGame() {
   // Active / Voting phase
   return (
     <div className="fade-in" style={{ paddingBottom: '80px' }}>
-      {/* Timer Bar */}
-      <div style={{
-        width: '100%',
-        height: '4px',
-        background: 'var(--surface-light)',
-        borderRadius: '2px',
-        marginBottom: '1rem',
-        overflow: 'hidden',
-      }}>
-        <div style={{
-          width: `${timerPercent}%`,
-          height: '100%',
-          background: timerColor,
-          borderRadius: '2px',
-          transition: 'width 1s linear',
-        }} />
-      </div>
+      <TimerBar />
 
       {/* Category */}
       {question.category && (

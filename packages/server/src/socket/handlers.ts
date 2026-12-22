@@ -33,6 +33,9 @@ const disconnectedPlayers: Map<string, { roomId: string; roomCode: string; playe
 // Grace period before removing a disconnected player (30 seconds)
 const DISCONNECT_GRACE_PERIOD_MS = 30_000;
 
+// Verbundener Socket je Spieler: playerId -> löst den Socket vom Spieler
+const connections: Map<string, () => void> = new Map();
+
 export function setupSocketHandlers(io: Server, roomManager: RoomManager): void {
   const broadcastToRoom = (roomId: string, message: ServerMessage) => {
     io.to(roomId).emit('message', message);
@@ -58,9 +61,29 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
     };
 
     const attach = (roomId: string, playerId: string) => {
+      // Ein Socket gehört immer nur zu einem Spieler
+      handleLeaveRoom();
       socketData.playerId = playerId;
       socketData.roomId = roomId;
       socket.join([roomId, playerChannel(playerId)]);
+      connections.set(playerId, takeOver);
+    };
+
+    /** Löst diesen Socket vom Spieler, ohne dass der Spieler den Raum verlässt */
+    const detach = () => {
+      const { playerId, roomId } = socketData;
+      if (!playerId || !roomId) return;
+      socketData.playerId = undefined;
+      socketData.roomId = undefined;
+      socket.leave(playerChannel(playerId));
+      socket.leave(roomId);
+      connections.delete(playerId);
+    };
+
+    /** Derselbe Spieler hat sich über einen anderen Socket verbunden */
+    const takeOver = () => {
+      detach();
+      sendError('SESSION_TAKEN', 'Du spielst in einem anderen Fenster weiter');
     };
 
     socket.on('message', (message: ClientMessage) => {
@@ -134,6 +157,7 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
           payload: {
             room: roomManager.getRoomState(room),
             playerId,
+            reconnectToken: room.players.get(playerId)!.reconnectToken,
           },
         });
       } catch (error) {
@@ -162,6 +186,7 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
           payload: {
             room: roomManager.getRoomState(room),
             playerId,
+            reconnectToken: room.players.get(playerId)!.reconnectToken,
           },
         });
 
@@ -169,14 +194,7 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
         socket.to(room.id).emit('message', {
           type: 'player_joined',
           payload: {
-            player: {
-              id: player.id,
-              name: player.name,
-              avatarColor: player.avatarColor,
-              isHost: player.isHost,
-              score: player.score,
-              isReady: player.isReady,
-            },
+            player: roomManager.getPlayerState(player),
           },
         });
       } catch (error) {
@@ -195,13 +213,9 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
       }
       disconnectedPlayers.delete(socketData.playerId);
 
-      const roomId = socketData.roomId;
-      socket.leave(playerChannel(socketData.playerId));
-      sessions.removePlayer(roomId, socketData.playerId);
-
-      socket.leave(roomId);
-      socketData.playerId = undefined;
-      socketData.roomId = undefined;
+      const { playerId, roomId } = socketData;
+      detach();
+      sessions.removePlayer(roomId, playerId);
     }
 
     function handleSetReady(payload: { ready: boolean }) {
@@ -219,14 +233,7 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
       broadcastToRoom(socketData.roomId, {
         type: 'player_updated',
         payload: {
-          player: {
-            id: player.id,
-            name: player.name,
-            avatarColor: player.avatarColor,
-            isHost: player.isHost,
-            score: player.score,
-            isReady: player.isReady,
-          },
+          player: roomManager.getPlayerState(player),
         },
       });
     }
@@ -307,7 +314,7 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
         return;
       }
 
-      room.settings = { ...room.settings, ...payload };
+      roomManager.updateSettings(room, payload);
 
       broadcastToRoom(socketData.roomId, {
         type: 'room_updated',
@@ -321,7 +328,7 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
     // RECONNECT HANDLER
     // ============================================
 
-    function handleReconnect(payload: { code: string; playerName: string }) {
+    function handleReconnect(payload: { code: string; playerName: string; reconnectToken?: string }) {
       try {
         const room = roomManager.getRoomByCode(payload.code.toUpperCase());
         if (!room) {
@@ -329,14 +336,13 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
           return;
         }
 
-        // Find disconnected player by name in this room
-        let reconnectedPlayerId: string | null = null;
-        for (const [pid, player] of room.players) {
-          if (player.name.toLowerCase() === payload.playerName.toLowerCase() && !player.isConnected) {
-            reconnectedPlayerId = pid;
-            break;
-          }
-        }
+        // Mit Token ist der Spieler eindeutig, auch wenn der alte Socket noch
+        // als verbunden gilt. Ohne Token (Android) zählt der Name.
+        const reconnectedPlayerId = [...room.players.values()].find((player) =>
+          payload.reconnectToken
+            ? player.reconnectToken === payload.reconnectToken
+            : !player.isConnected && player.name.toLowerCase() === payload.playerName.toLowerCase()
+        )?.id;
 
         if (!reconnectedPlayerId) {
           // No disconnected player found with this name - treat as normal join
@@ -356,7 +362,10 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
         const player = room.players.get(reconnectedPlayerId)!;
         player.isConnected = true;
 
-        attach(room.id, reconnectedPlayerId);
+        if (socketData.playerId !== reconnectedPlayerId) {
+          connections.get(reconnectedPlayerId)?.();
+          attach(room.id, reconnectedPlayerId);
+        }
 
         console.log(`🔄 ${player.name} hat sich in Raum ${room.code} wiederverbunden`);
 
@@ -365,6 +374,7 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
           payload: {
             room: roomManager.getRoomState(room),
             playerId: reconnectedPlayerId,
+            reconnectToken: player.reconnectToken,
           },
         });
 
@@ -377,37 +387,8 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
           },
         });
 
-        // Re-send voting state if in voting phase
-        if (room.status === 'voting') {
-          const vm = sessions.getVotes(room.id);
-          if (vm) {
-            const candidates = vm.getCandidates();
-            if (candidates.length > 0) {
-              send({
-                type: 'vote_start',
-                payload: {
-                  candidates,
-                  countdownSeconds: 30, // Approximate remaining
-                },
-              });
-              send({
-                type: 'vote_update',
-                payload: vm.getVoteUpdate(),
-              });
-            }
-          }
-        }
-
-        // Re-send game state if game is actively running
-        if (room.status === 'playing') {
-          const gameState = gameManager.getGameStateFor(room.id, reconnectedPlayerId);
-          if (gameState) {
-            send({
-              type: 'game_state',
-              payload: { state: gameState },
-            });
-          }
-        }
+        // Aktuellen Bildschirm wiederherstellen
+        sessions.resume(room, reconnectedPlayerId).forEach(send);
       } catch (error) {
         sendError('RECONNECT_FAILED', (error as Error).message);
       }
@@ -464,6 +445,7 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
 
           const playerId = socketData.playerId;
           const roomId = socketData.roomId;
+          connections.delete(playerId);
 
           // Store reconnection info
           disconnectedPlayers.set(playerId, {

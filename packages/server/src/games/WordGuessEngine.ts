@@ -155,6 +155,14 @@ export class WordGuessEngine extends BaseGameEngine {
     }, 3000);
   }
 
+  getStateFor(playerId: string): WordGuessGameState {
+    const state = this.getState();
+    if (playerId === this.explainerId) {
+      state.word = this.currentWord?.word ?? '';
+    }
+    return state;
+  }
+
   getState(): WordGuessGameState {
     return {
       type: 'word_guess',
@@ -162,9 +170,11 @@ export class WordGuessEngine extends BaseGameEngine {
       totalRounds: this.settings.roundCount,
       phase: this.phase,
       timeRemaining: this.settings.timePerRound,
+      timeLimit: this.settings.timePerRound,
       scores: this.getScoresObject(),
       explainerId: this.explainerId,
-      word: this.currentWord?.word ?? '',
+      // Solange geraten wird, kennt nur der Erklärer das Wort
+      word: this.phase === 'active' && !this.solved ? '' : this.currentWord?.word ?? '',
       wordLength: this.currentWord?.word.length ?? 0,
       category: this.currentWord?.category ?? '',
       guesses: this.guesses,

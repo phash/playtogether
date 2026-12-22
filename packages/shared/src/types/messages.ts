@@ -49,6 +49,7 @@ export interface ReconnectMessage {
   payload: {
     code: string;
     playerName: string;
+    reconnectToken?: string;
   };
 }
 
@@ -135,6 +136,7 @@ export interface RoomCreatedMessage {
   payload: {
     room: RoomState;
     playerId: string;
+    reconnectToken: string;
   };
 }
 
@@ -143,6 +145,7 @@ export interface RoomJoinedMessage {
   payload: {
     room: RoomState;
     playerId: string;
+    reconnectToken: string;
   };
 }
 
@@ -195,6 +198,7 @@ export interface GameStartingMessage {
   type: 'game_starting';
   payload: {
     countdown: number;
+    gameType: GameType;
   };
 }
 
@@ -253,6 +257,7 @@ export interface VoteStartMessage {
   payload: {
     candidates: Array<{ type: GameType; name: string; icon: string; description: string }>;
     countdownSeconds: number;
+    myVote?: GameType; // nur beim Wiederverbinden
   };
 }
 
@@ -316,4 +321,6 @@ export const ErrorCodes = {
   NOT_ENOUGH_PLAYERS: 'NOT_ENOUGH_PLAYERS',
   INVALID_ACTION: 'INVALID_ACTION',
   NAME_TAKEN: 'NAME_TAKEN',
+  RECONNECT_FAILED: 'RECONNECT_FAILED',
+  SESSION_TAKEN: 'SESSION_TAKEN',
 } as const;

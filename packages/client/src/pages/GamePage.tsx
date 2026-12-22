@@ -16,6 +16,7 @@ import HangmanGame from '../games/HangmanGame';
 import ReactionTestGame from '../games/ReactionTestGame';
 import WordGuessGame from '../games/WordGuessGame';
 import EmojiDrawGame from '../games/EmojiDrawGame';
+import Countdown from '../components/Countdown';
 import ResultsScreen from '../components/ResultsScreen';
 import VoteScreen from '../components/VoteScreen';
 import SessionEndScreen from '../components/SessionEndScreen';
@@ -25,6 +26,8 @@ export default function GamePage() {
   const { code } = useParams<{ code: string }>();
   const {
     room,
+    isRestoring,
+    countdown,
     gameState,
     playerId,
     leaveRoom,
@@ -36,12 +39,13 @@ export default function GamePage() {
 
   // Redirect wenn kein Raum
   useEffect(() => {
+    if (isRestoring) return;
     if (!room) {
       navigate('/');
-    } else if (room.status === 'finished' && !sessionEndedData) {
+    } else if (room.status === 'waiting') {
       navigate(`/lobby/${code}`);
     }
-  }, [room, navigate, code, sessionEndedData]);
+  }, [room, isRestoring, navigate, code]);
 
   if (!room) {
     return (
@@ -88,6 +92,11 @@ export default function GamePage() {
     return <div className="fade-in">{leaveHeader}<SessionEndScreen /></div>;
   }
 
+  // Countdown vor jedem weiteren Spiel
+  if (countdown !== null) {
+    return <Countdown />;
+  }
+
   // Game results - post-game ranking with confetti
   if (gameResultsData) {
     return <div className="fade-in">{leaveHeader}<ResultsScreen /></div>;
@@ -110,10 +119,10 @@ export default function GamePage() {
     );
   }
 
-  const gameInfo = getGameInfo(room.gameType);
+  const gameInfo = getGameInfo(gameState.type);
 
   const renderGame = () => {
-    switch (room.gameType) {
+    switch (gameState.type) {
       case 'anagramme':
         return <AnagrammeGame />;
       case 'quiz_champ':

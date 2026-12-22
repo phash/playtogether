@@ -4,6 +4,7 @@
 
 import { useState } from 'react';
 import { useGameStore } from '../store/gameStore';
+import TimerBar from '../components/TimerBar';
 import type { AnagrammeGameState } from '@playtogether/shared';
 
 export default function AnagrammeGame() {
@@ -38,17 +39,6 @@ export default function AnagrammeGame() {
   const getPlayerName = (id: string) => {
     return players.find((p) => p.id === id)?.name || 'Unbekannt';
   };
-
-  // Timer bar
-  const timerPercent = state.timeRemaining > 0
-    ? Math.max(0, (state.timeRemaining / (room.settings.timePerRound || 30)) * 100)
-    : 0;
-
-  const timerColor = timerPercent > 50
-    ? 'var(--success)'
-    : timerPercent > 25
-      ? 'var(--warning)'
-      : 'var(--error)';
 
   // End phase
   if (state.phase === 'end') {
@@ -130,23 +120,7 @@ export default function AnagrammeGame() {
 
   return (
     <div className="fade-in" style={{ paddingBottom: '80px' }}>
-      {/* Timer Bar */}
-      <div style={{
-        width: '100%',
-        height: '4px',
-        background: 'var(--surface-light)',
-        borderRadius: '2px',
-        marginBottom: '1rem',
-        overflow: 'hidden',
-      }}>
-        <div style={{
-          width: `${timerPercent}%`,
-          height: '100%',
-          background: timerColor,
-          borderRadius: '2px',
-          transition: 'width 1s linear, background 0.3s',
-        }} />
-      </div>
+      <TimerBar />
 
       {/* Category + Difficulty */}
       <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center', marginBottom: '1rem' }}>

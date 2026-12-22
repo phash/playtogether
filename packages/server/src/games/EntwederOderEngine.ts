@@ -110,6 +110,7 @@ export class EntwederOderEngine extends BaseGameEngine {
       totalRounds: this.settings.roundCount,
       phase: this.phase,
       timeRemaining: this.settings.timePerRound,
+      timeLimit: this.settings.timePerRound,
       scores: this.getScoresObject(),
       currentQuestion: this.currentQuestion,
       // Vor der Auflösung nur zeigen, wer abgestimmt hat, nicht was

@@ -16,6 +16,7 @@ export class VoteManager {
   private votes: Map<string, GameType> = new Map();
   private candidates: Array<{ type: GameType; name: string; icon: string; description: string }> = [];
   private voteTimer: NodeJS.Timeout | null = null;
+  private endsAt: number = 0;
   private resolved = true; // Erst startVoting() öffnet die Wahl
   private onEvent: VoteEventCallback;
 
@@ -120,6 +121,7 @@ export class VoteManager {
     });
 
     // Start countdown timer
+    this.endsAt = Date.now() + countdownSeconds * 1000;
     this.voteTimer = setTimeout(() => {
       this.resolveVote();
     }, countdownSeconds * 1000);
@@ -287,6 +289,18 @@ export class VoteManager {
       this.cumulativeScores[playerId] = 0;
     }
     this.playerNames[playerId] = name;
+  }
+
+  /**
+   * Laufende Wahl für einen Spieler, der sich wieder verbindet
+   */
+  getOpenVote(playerId: string) {
+    if (this.resolved) return null;
+    return {
+      candidates: this.candidates,
+      countdownSeconds: Math.max(0, Math.ceil((this.endsAt - Date.now()) / 1000)),
+      myVote: this.votes.get(playerId),
+    };
   }
 
   /**

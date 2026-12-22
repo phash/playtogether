@@ -4,10 +4,11 @@
 
 import { useState } from 'react';
 import { useGameStore } from '../store/gameStore';
+import TimerBar from '../components/TimerBar';
 import type { WordGuessGameState } from '@playtogether/shared';
 
 export default function WordGuessGame() {
-  const { gameState, sendGameAction, room, playerId, timerValue } = useGameStore();
+  const { gameState, sendGameAction, room, playerId } = useGameStore();
   const state = gameState as WordGuessGameState;
   const [guess, setGuess] = useState('');
 
@@ -41,12 +42,6 @@ export default function WordGuessGame() {
   const handleSkip = () => {
     sendGameAction('skip', {});
   };
-
-  // Timer
-  const timeLeft = timerValue ?? state.timeRemaining;
-  const maxTime = room.settings.timePerRound || 60;
-  const timerPercent = Math.max(0, (timeLeft / maxTime) * 100);
-  const timerColor = timerPercent > 50 ? 'var(--success)' : timerPercent > 25 ? 'var(--warning)' : 'var(--error)';
 
   // End phase
   if (state.phase === 'end') {
@@ -117,23 +112,7 @@ export default function WordGuessGame() {
   // Active phase
   return (
     <div className="fade-in" style={{ paddingBottom: '80px' }}>
-      {/* Timer */}
-      <div style={{
-        width: '100%',
-        height: '4px',
-        background: 'var(--surface-light)',
-        borderRadius: '2px',
-        marginBottom: '1rem',
-        overflow: 'hidden',
-      }}>
-        <div style={{
-          width: `${timerPercent}%`,
-          height: '100%',
-          background: timerColor,
-          borderRadius: '2px',
-          transition: 'width 1s linear',
-        }} />
-      </div>
+      <TimerBar />
 
       {/* Category badge */}
       <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1rem' }}>

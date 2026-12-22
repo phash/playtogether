@@ -162,6 +162,14 @@ export class EmojiDrawEngine extends BaseGameEngine {
     }, 3000);
   }
 
+  getStateFor(playerId: string): EmojiDrawGameState {
+    const state = this.getState();
+    if (playerId === this.drawerId) {
+      state.word = this.currentWord?.word ?? '';
+    }
+    return state;
+  }
+
   getState(): EmojiDrawGameState {
     return {
       type: 'emoji_draw',
@@ -169,9 +177,11 @@ export class EmojiDrawEngine extends BaseGameEngine {
       totalRounds: this.settings.roundCount,
       phase: this.phase,
       timeRemaining: this.settings.timePerRound,
+      timeLimit: this.settings.timePerRound,
       scores: this.getScoresObject(),
       drawerId: this.drawerId,
-      word: this.currentWord?.word ?? '',
+      // Solange geraten wird, kennt nur der Zeichner das Wort
+      word: this.phase === 'active' && !this.solved ? '' : this.currentWord?.word ?? '',
       category: this.currentWord?.category ?? '',
       emojiBoard: [...this.emojiBoard],
       guesses: this.guesses,

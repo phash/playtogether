@@ -2,6 +2,7 @@
  * RoomManager - Verwaltet alle Spielräume
  */
 
+import { randomUUID } from 'node:crypto';
 import {
   Room,
   RoomSettings,
@@ -16,8 +17,33 @@ import {
   generateRoomId,
   generatePlayerId,
   getRandomAvatarColor,
-  PlaylistItem,
 } from '@playtogether/shared';
+
+// Mehr Runden, als Inhalte da sind, würden die Engines ins Leere laufen lassen
+const ROUND_LIMITS = { min: 1, max: 20 };
+const TIME_LIMITS = { min: 3, max: 300 };
+
+/**
+ * Übernimmt nur bekannte, gültige Einstellungen aus einer Client-Nachricht
+ */
+function sanitizeSettings(input: unknown): Partial<RoomSettings> {
+  const raw = (input ?? {}) as Record<string, unknown>;
+  const result: Partial<RoomSettings> = {};
+
+  if (typeof raw.isPrivate === 'boolean') result.isPrivate = raw.isPrivate;
+  if (typeof raw.allowLateJoin === 'boolean') result.allowLateJoin = raw.allowLateJoin;
+  if (Number.isInteger(raw.roundCount)) {
+    result.roundCount = clamp(raw.roundCount as number, ROUND_LIMITS);
+  }
+  if (Number.isInteger(raw.timePerRound)) {
+    result.timePerRound = clamp(raw.timePerRound as number, TIME_LIMITS);
+  }
+  return result;
+}
+
+function clamp(value: number, { min, max }: { min: number; max: number }): number {
+  return Math.min(max, Math.max(min, value));
+}
 
 export class RoomManager {
   private rooms: Map<string, Room> = new Map();
@@ -30,8 +56,7 @@ export class RoomManager {
   createRoom(
     hostName: string,
     gameType: GameType,
-    settings?: Partial<RoomSettings>,
-    playlist?: PlaylistItem[]
+    settings?: Partial<RoomSettings>
   ): { room: Room; playerId: string } {
     const gameInfo = getGameInfo(gameType);
     if (!gameInfo) {
@@ -51,16 +76,15 @@ export class RoomManager {
       isReady: false,
       score: 0,
       joinedAt: Date.now(),
+      reconnectToken: randomUUID(),
     };
 
-    const roomSettings = { ...DEFAULT_ROOM_SETTINGS, ...settings };
-
-    // Default playlist: single game with room settings
-    const defaultPlaylist: PlaylistItem[] = playlist || [{
-      gameType,
-      roundCount: roomSettings.roundCount,
-      timePerRound: roomSettings.timePerRound,
-    }];
+    const roomSettings: RoomSettings = {
+      ...DEFAULT_ROOM_SETTINGS,
+      roundCount: gameInfo.defaultRounds,
+      timePerRound: gameInfo.defaultTime,
+      ...sanitizeSettings(settings),
+    };
 
     const room: Room = {
       id: roomId,
@@ -73,8 +97,6 @@ export class RoomManager {
       minPlayers: gameInfo.minPlayers,
       createdAt: Date.now(),
       settings: roomSettings,
-      playlist: defaultPlaylist,
-      currentPlaylistIndex: 0,
     };
 
     this.rooms.set(roomId, room);
@@ -121,6 +143,7 @@ export class RoomManager {
       isReady: false,
       score: 0,
       joinedAt: Date.now(),
+      reconnectToken: randomUUID(),
     };
 
     room.players.set(playerId, player);
@@ -221,6 +244,13 @@ export class RoomManager {
   }
 
   /**
+   * Einstellungen eines Raums ändern
+   */
+  updateSettings(room: Room, settings: unknown): void {
+    room.settings = { ...room.settings, ...sanitizeSettings(settings) };
+  }
+
+  /**
    * Raum-Status aktualisieren
    */
   updateRoomStatus(roomId: string, status: RoomStatus): void {
@@ -231,17 +261,25 @@ export class RoomManager {
   }
 
   /**
+   * Player in transferierbaren State umwandeln (ohne reconnectToken)
+   */
+  getPlayerState(player: Player): PlayerState {
+    return {
+      id: player.id,
+      name: player.name,
+      avatarColor: player.avatarColor,
+      isHost: player.isHost,
+      isConnected: player.isConnected,
+      score: player.score,
+      isReady: player.isReady,
+    };
+  }
+
+  /**
    * Room in transferierbaren State umwandeln
    */
   getRoomState(room: Room): RoomState {
-    const players: PlayerState[] = [...room.players.values()].map((p) => ({
-      id: p.id,
-      name: p.name,
-      avatarColor: p.avatarColor,
-      isHost: p.isHost,
-      score: p.score,
-      isReady: p.isReady,
-    }));
+    const players = [...room.players.values()].map((p) => this.getPlayerState(p));
 
     return {
       id: room.id,

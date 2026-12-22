@@ -180,6 +180,7 @@ export class AnagrammeEngine extends BaseGameEngine {
       totalRounds: this.settings.roundCount,
       phase: this.phase,
       timeRemaining: this.settings.timePerRound,
+      timeLimit: this.settings.timePerRound,
       scores: this.getScoresObject(),
       scrambledWord: this.scrambledWord,
       wordLength: this.currentWord?.word.length ?? 0,

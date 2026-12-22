@@ -160,6 +160,7 @@ export interface GameState {
   totalRounds: number;
   phase: GamePhase;
   timeRemaining: number;
+  timeLimit: number; // Zeitlimit des laufenden Spiels in Sekunden (pro Runde oder Zug)
   scores: Record<string, number>;
 }
 
@@ -368,7 +369,7 @@ export interface WordGuessEntry {
 export interface WordGuessGameState extends GameState {
   type: 'word_guess';
   explainerId: string;
-  word: string; // visible to all, client hides for non-explainer
+  word: string; // leer für Rater, solange die Runde läuft
   wordLength: number;
   category: string;
   guesses: WordGuessEntry[];
@@ -390,7 +391,7 @@ export interface EmojiPlacement {
 export interface EmojiDrawGameState extends GameState {
   type: 'emoji_draw';
   drawerId: string;
-  word: string; // visible to all, client hides for non-drawer
+  word: string; // leer für Rater, solange die Runde läuft
   category: string;
   emojiBoard: (string | null)[]; // 16 cells (4x4)
   guesses: WordGuessEntry[]; // reuse same structure

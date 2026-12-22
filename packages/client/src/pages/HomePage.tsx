@@ -11,6 +11,7 @@ export default function HomePage() {
   const navigate = useNavigate();
   const {
     isConnected,
+    isRestoring,
     playerName,
     setPlayerName,
     room,
@@ -67,7 +68,7 @@ export default function HomePage() {
     }
   };
 
-  if (!isConnected) {
+  if (!isConnected || isRestoring) {
     return (
       <div className="container" style={{ paddingTop: '4rem' }}>
         <div className="loading">

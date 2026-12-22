@@ -3,10 +3,11 @@
  */
 
 import { useGameStore } from '../store/gameStore';
+import TimerBar from '../components/TimerBar';
 import type { QuizChampGameState } from '@playtogether/shared';
 
 export default function QuizChampGame() {
-  const { gameState, sendGameAction, room, playerId, timerValue } = useGameStore();
+  const { gameState, sendGameAction, room, playerId } = useGameStore();
   const state = gameState as QuizChampGameState;
 
   if (!state || !room || !playerId) {
@@ -22,16 +23,6 @@ export default function QuizChampGame() {
   const myAnswer = state.playerAnswers[playerId];
   const hasAnswered = myAnswer !== undefined && myAnswer !== null;
   const myStreak = state.streaks[playerId] || 0;
-
-  // Timer bar
-  const maxTime = room.settings.timePerRound || 20;
-  const currentTime = timerValue ?? maxTime;
-  const timerPercent = Math.max(0, (currentTime / maxTime) * 100);
-  const timerColor = timerPercent > 60
-    ? 'var(--success)'
-    : timerPercent > 30
-      ? 'var(--warning)'
-      : 'var(--error)';
 
   const getPlayerName = (id: string) => {
     return players.find((p) => p.id === id)?.name || 'Unbekannt';
@@ -156,23 +147,7 @@ export default function QuizChampGame() {
 
   return (
     <div className="fade-in" style={{ paddingBottom: '80px' }}>
-      {/* Timer Bar */}
-      <div style={{
-        width: '100%',
-        height: '4px',
-        background: 'var(--surface-light)',
-        borderRadius: '2px',
-        marginBottom: '1rem',
-        overflow: 'hidden',
-      }}>
-        <div style={{
-          width: `${timerPercent}%`,
-          height: '100%',
-          background: timerColor,
-          borderRadius: '2px',
-          transition: 'width 1s linear, background 0.3s',
-        }} />
-      </div>
+      <TimerBar />
 
       {/* Category + Difficulty + Streak */}
       <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap' }}>

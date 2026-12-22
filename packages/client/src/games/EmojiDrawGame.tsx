@@ -4,11 +4,12 @@
 
 import { useState } from 'react';
 import { useGameStore } from '../store/gameStore';
+import TimerBar from '../components/TimerBar';
 import type { EmojiDrawGameState } from '@playtogether/shared';
 import { EMOJI_PALETTE } from '@playtogether/shared';
 
 export default function EmojiDrawGame() {
-  const { gameState, sendGameAction, room, playerId, timerValue } = useGameStore();
+  const { gameState, sendGameAction, room, playerId } = useGameStore();
   const state = gameState as EmojiDrawGameState;
   const [guess, setGuess] = useState('');
   const [selectedEmoji, setSelectedEmoji] = useState<string | null>(null);
@@ -49,11 +50,6 @@ export default function EmojiDrawGame() {
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter') handleSubmitGuess();
   };
-
-  const timeLeft = timerValue ?? state.timeRemaining;
-  const maxTime = room.settings.timePerRound || 90;
-  const timerPercent = Math.max(0, (timeLeft / maxTime) * 100);
-  const timerColor = timerPercent > 50 ? 'var(--success)' : timerPercent > 25 ? 'var(--warning)' : 'var(--error)';
 
   // End phase
   if (state.phase === 'end') {
@@ -149,23 +145,7 @@ export default function EmojiDrawGame() {
   // Active phase
   return (
     <div className="fade-in" style={{ paddingBottom: '80px' }}>
-      {/* Timer */}
-      <div style={{
-        width: '100%',
-        height: '4px',
-        background: 'var(--surface-light)',
-        borderRadius: '2px',
-        marginBottom: '0.75rem',
-        overflow: 'hidden',
-      }}>
-        <div style={{
-          width: `${timerPercent}%`,
-          height: '100%',
-          background: timerColor,
-          borderRadius: '2px',
-          transition: 'width 1s linear',
-        }} />
-      </div>
+      <TimerBar />
 
       {/* Category */}
       <div style={{ display: 'flex', justifyContent: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>

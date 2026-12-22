@@ -4,6 +4,7 @@
 
 import { useState } from 'react';
 import { useGameStore } from '../store/gameStore';
+import TimerBar from '../components/TimerBar';
 import type { GluecksradGameState } from '@playtogether/shared';
 
 const CONSONANTS = 'BCDFGHJKLMNPQRSTVWXYZ'.split('');
@@ -62,15 +63,6 @@ export default function GluecksradGame() {
     return VOWELS.includes(letter.toUpperCase()) || UMLAUTS.includes(letter.toUpperCase());
   };
 
-  // Timer bar
-  const maxTime = room.settings.timePerRound || 90;
-  const timerPercent = Math.max(0, (state.timeRemaining / maxTime) * 100);
-  const timerColor = timerPercent > 50
-    ? 'var(--success)'
-    : timerPercent > 25
-      ? 'var(--warning)'
-      : 'var(--error)';
-
   // End phase
   if (state.phase === 'end') {
     const sortedPlayers = [...players].sort(
@@ -121,23 +113,7 @@ export default function GluecksradGame() {
 
   return (
     <div className="fade-in" style={{ paddingBottom: '80px' }}>
-      {/* Timer Bar */}
-      <div style={{
-        width: '100%',
-        height: '4px',
-        background: 'var(--surface-light)',
-        borderRadius: '2px',
-        marginBottom: '1rem',
-        overflow: 'hidden',
-      }}>
-        <div style={{
-          width: `${timerPercent}%`,
-          height: '100%',
-          background: timerColor,
-          borderRadius: '2px',
-          transition: 'width 1s linear',
-        }} />
-      </div>
+      <TimerBar />
 
       {/* Category */}
       <div className="text-center mb-1">

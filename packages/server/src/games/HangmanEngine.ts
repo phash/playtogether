@@ -167,6 +167,7 @@ export class HangmanEngine extends BaseGameEngine {
       totalRounds: this.settings.roundCount,
       phase: this.phase,
       timeRemaining: this.settings.timePerRound,
+      timeLimit: this.settings.timePerRound,
       scores: this.getScoresObject(),
       wordDisplay: this.getWordDisplay(),
       wordLength: this.currentWord.length,

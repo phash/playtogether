@@ -27,10 +27,15 @@ interface GameEndedData {
 interface Session {
   votes: VoteManager;
   timeouts: Set<NodeJS.Timeout>;
+  countdownEndsAt: number;
+  /** Letztes Ergebnis bzw. Voting-Resultat, zum Nachsenden beim Wiederverbinden */
+  lastScreen: ServerMessage | null;
 }
 
 export class SessionManager {
   private sessions: Map<string, Session> = new Map();
+  /** Endstand beendeter Sessions, solange der Raum noch offen ist */
+  private finished: Map<string, ServerMessage> = new Map();
 
   constructor(
     private rooms: RoomManager,
@@ -51,13 +56,22 @@ export class SessionManager {
     }
 
     const votes = new VoteManager(room.id, [...room.players.keys()], playerNames, (event, data) => {
-      this.broadcast(room.id, { type: event, payload: data } as ServerMessage);
+      const message = { type: event, payload: data } as ServerMessage;
+      if (event === 'game_results' || event === 'vote_result') {
+        this.sessions.get(room.id)!.lastScreen = message;
+      }
+      this.broadcast(room.id, message);
       if (event === 'vote_result') {
         const { chosenGame } = data as { chosenGame: { type: GameType } };
         this.schedule(room.id, VOTE_RESULT_MS, () => this.startCountdown(room, chosenGame.type));
       }
     });
-    this.sessions.set(room.id, { votes, timeouts: new Set() });
+    this.sessions.set(room.id, {
+      votes,
+      timeouts: new Set(),
+      countdownEndsAt: 0,
+      lastScreen: null,
+    });
 
     this.startCountdown(room, room.gameType);
   }
@@ -66,8 +80,43 @@ export class SessionManager {
     this.sessions.get(roomId)?.votes.castVote(playerId, gameType);
   }
 
-  getVotes(roomId: string): VoteManager | undefined {
-    return this.sessions.get(roomId)?.votes;
+  /**
+   * Nachrichten, die einen Spieler nach dem Wiederverbinden auf den
+   * aktuellen Bildschirm bringen
+   */
+  resume(room: Room, playerId: string): ServerMessage[] {
+    const session = this.sessions.get(room.id);
+
+    switch (room.status) {
+      case 'starting': {
+        if (!session) return [];
+        const msLeft = session.countdownEndsAt - Date.now();
+        const countdown = Math.max(1, Math.ceil(msLeft / 1000));
+        return [{ type: 'game_starting', payload: { countdown, gameType: room.gameType } }];
+      }
+      case 'playing': {
+        const state = this.games.getGameStateFor(room.id, playerId);
+        return state ? [{ type: 'game_state', payload: { state } }] : [];
+      }
+      case 'voting': {
+        const openVote = session?.votes.getOpenVote(playerId);
+        if (session && openVote) {
+          return [
+            { type: 'vote_start', payload: openVote },
+            { type: 'vote_update', payload: session.votes.getVoteUpdate() },
+          ];
+        }
+        return session?.lastScreen ? [session.lastScreen] : [];
+      }
+      case 'results':
+        return session?.lastScreen ? [session.lastScreen] : [];
+      case 'finished': {
+        const ended = this.finished.get(room.id);
+        return ended ? [ended] : [];
+      }
+      default:
+        return [];
+    }
   }
 
   /**
@@ -75,14 +124,16 @@ export class SessionManager {
    */
   end(roomId: string): void {
     const votes = this.sessions.get(roomId)?.votes;
-    this.broadcast(roomId, {
+    const message: ServerMessage = {
       type: 'session_ended',
       payload: {
         finalRankings: votes?.getRankings() ?? [],
         gamesPlayed: votes?.getGamesPlayed() ?? 0,
       },
-    });
+    };
+    this.broadcast(roomId, message);
     this.dispose(roomId);
+    this.finished.set(roomId, message);
     this.rooms.updateRoomStatus(roomId, 'finished');
   }
 
@@ -95,6 +146,7 @@ export class SessionManager {
 
     if (!result) {
       this.dispose(roomId);
+      this.finished.delete(roomId);
       return;
     }
 
@@ -153,10 +205,23 @@ export class SessionManager {
       return;
     }
 
+    const session = this.sessions.get(room.id);
+    if (!session) return;
+
+    if (session.votes.getGamesPlayed() > 0) {
+      const gameInfo = getGameInfo(gameType)!;
+      room.gameType = gameType;
+      room.settings = {
+        ...room.settings,
+        roundCount: gameInfo.defaultRounds,
+        timePerRound: gameInfo.defaultTime,
+      };
+    }
+    session.countdownEndsAt = Date.now() + COUNTDOWN_SECONDS * 1000;
     this.rooms.updateRoomStatus(room.id, 'starting');
     this.broadcast(room.id, {
       type: 'game_starting',
-      payload: { countdown: COUNTDOWN_SECONDS },
+      payload: { countdown: COUNTDOWN_SECONDS, gameType },
     });
 
     this.schedule(room.id, COUNTDOWN_SECONDS * 1000, () => this.startGame(room, gameType));
@@ -169,10 +234,6 @@ export class SessionManager {
       return;
     }
 
-    const isFirstGame = this.sessions.get(room.id)?.votes.getGamesPlayed() === 0;
-    const gameInfo = getGameInfo(gameType)!;
-
-    room.gameType = gameType;
     this.sessions.get(room.id)?.votes.setLastPlayedGame(gameType);
     this.rooms.updateRoomStatus(room.id, 'playing');
 
@@ -180,9 +241,7 @@ export class SessionManager {
       room.id,
       gameType,
       [...room.players.keys()],
-      isFirstGame
-        ? { roundCount: room.settings.roundCount, timePerRound: room.settings.timePerRound }
-        : { roundCount: gameInfo.defaultRounds, timePerRound: gameInfo.defaultTime },
+      { roundCount: room.settings.roundCount, timePerRound: room.settings.timePerRound },
       (event, data) => {
         if (event === 'game_ended') {
           this.finishGame(room, data as GameEndedData);

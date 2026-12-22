@@ -153,6 +153,7 @@ export class GluecksradEngine extends BaseGameEngine {
       totalRounds: this.settings.roundCount,
       phase: this.phase,
       timeRemaining: this.settings.timePerRound,
+      timeLimit: this.settings.timePerRound,
       scores: this.getScoresObject(),
       phrase: this.getDisplayPhrase(),
       category: this.currentPhrase?.category ?? '',
