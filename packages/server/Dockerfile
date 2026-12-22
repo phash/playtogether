@@ -28,6 +28,9 @@ COPY tsconfig.base.json ./
 COPY packages/shared ./packages/shared
 COPY packages/server ./packages/server
 
+# The APK folder is git-ignored, so it is missing in a fresh clone
+RUN mkdir -p packages/server/public
+
 # Generate Prisma client
 RUN npx prisma generate --schema=packages/server/prisma/schema.prisma
 

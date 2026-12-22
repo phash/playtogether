@@ -1,17 +1,14 @@
 # PlayTogether - Production Override for VPS Deployment
-# Usage: docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production up -d
+# Usage: make prod-build && make prod-up (adds docker-compose.caddy.yml and .env.production)
 #
-# Architecture (with Nginx Proxy Manager):
-#   NPM (80/443, SSL) → playtogether.musikersuche.org → localhost:18080 (client nginx)
+# Architecture (with the central Caddy of the VPS):
+#   Caddy (80/443, SSL) → playtogether.musikersuche.org → playtogether-client:80 (client nginx)
 #     → /socket.io/* → server:3001 (Docker-internal, WebSocket)
 #     → /api/*       → server:3001 (Docker-internal)
 #     → /download    → server:3001 (Docker-internal, APK)
 #     → /*           → static files (SPA)
 #
-# Ports are configured via .env.production:
-#   BIND_ADDR=127.0.0.1 (localhost only, accessed via NPM)
-#   CLIENT_PORT=18080
-#   SERVER_PORT=13001
+# No host ports are published. See docker-compose.caddy.yml.
 
 services:
   server:

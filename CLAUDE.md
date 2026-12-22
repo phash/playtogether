@@ -135,6 +135,14 @@ Key variables in `.env` (see `.env.example`):
 
 **Important for mobile access:** Both `VITE_SERVER_URL` and `CLIENT_URL` must use the server's LAN IP (not localhost) for devices to connect over the network.
 
+## Production
+
+Runs at https://playtogether.musikersuche.org, in `/opt/playtogether` on the VPS behind its central Caddy (`/opt/caddyserver`).
+
+- Deploy there with `git pull && make prod-build && make prod-up`, check with `make prod-health`
+- The `prod-*` targets include `docker-compose.caddy.yml`; without it the client leaves the `caddy-proxy` network and the site answers with 502
+- Secrets are in `.env.production` on the server only
+
 ## Android App
 
 - Server URL configured in `android/app/build.gradle.kts` as `BuildConfig.SERVER_URL`
