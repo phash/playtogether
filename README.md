@@ -1,4 +1,4 @@
-# PlayTogether
+# Zockadoo
 
 Eine Multiplayer-Plattform für kleine Spiele, die man gemeinsam über Smartphones spielen kann.
 

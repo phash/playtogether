@@ -6,6 +6,7 @@ import { useState, useEffect, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useGameStore } from '../store/gameStore';
 import GameArt from '../art/GameArt';
+import Mascot from '../art/Mascot';
 import { CheckIcon } from '../art/Icons';
 import { Loading } from '../ui';
 import { AVAILABLE_GAMES, type GameType } from '@playtogether/shared';
@@ -85,16 +86,12 @@ export default function HomePage() {
         {mode === 'menu' && (
           <>
             <div className="cover">
-              <h1>
-                Play
-                <br />
-                Together
-              </h1>
+              <h1>Zockadoo</h1>
               <p>Kleine Spiele für eure Runde. Jeder spielt am eigenen Handy, am selben Tisch oder von überall.</p>
               <div className="cover-cast">
-                <GameArt type="quiz_champ" size={96} />
-                <GameArt type="word_guess" size={84} />
-                <GameArt type="rock_paper_scissors" size={104} />
+                <GameArt type="quiz_champ" size={76} />
+                <Mascot size={130} />
+                <GameArt type="rock_paper_scissors" size={80} />
               </div>
             </div>
 
