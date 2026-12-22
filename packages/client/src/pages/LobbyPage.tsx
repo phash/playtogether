@@ -49,7 +49,7 @@ export default function LobbyPage() {
     try {
       if (navigator.share) {
         await navigator.share({
-          title: 'PlayTogether',
+          title: 'Zockadoo',
           text: `Spiel mit mir ${gameInfo?.name}! Code: ${room.code}`,
           url,
         });

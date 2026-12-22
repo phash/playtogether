@@ -91,7 +91,7 @@ export default function GamePage() {
     </div>
   );
 
-  if (sessionEndedData) return frame('PlayTogether', <SessionEndScreen />);
+  if (sessionEndedData) return frame('Zockadoo', <SessionEndScreen />);
   if (gameResultsData) return frame('Ergebnis', <ResultsScreen />);
   if (voteData || voteResultData) return frame('Abstimmung', <VoteScreen />);
 

@@ -163,12 +163,18 @@ app.get('/api/apk-info', (_req, res) => {
 
 // Download page
 app.get('/download', (_req, res) => {
+  // The page has an inline script, which the default policy of the proxy blocks
+  const nonce = crypto.randomBytes(16).toString('base64');
+  res.setHeader(
+    'Content-Security-Policy',
+    `default-src 'self'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'`
+  );
   const html = `<!DOCTYPE html>
 <html lang="de">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>PlayTogether - Android App Download</title>
+  <title>Zockadoo - Android App Download</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -237,8 +243,8 @@ app.get('/download', (_req, res) => {
 </head>
 <body>
   <div class="container">
-    <span class="emoji">🎮</span>
-    <h1>PlayTogether</h1>
+    <span class="emoji">🦜</span>
+    <h1>Zockadoo</h1>
     <p class="subtitle">Android App Download</p>
 
     <div id="content">
@@ -246,7 +252,10 @@ app.get('/download', (_req, res) => {
     </div>
   </div>
 
-  <script>
+  <script nonce="${nonce}">
+    document.addEventListener('click', (event) => {
+      if (event.target.closest('.refresh-btn')) location.reload();
+    });
     async function loadInfo() {
       try {
         const res = await fetch('/api/apk-info?t=' + Date.now());
@@ -287,12 +296,12 @@ app.get('/download', (_req, res) => {
           <a href="/download/downloads/playtogether.apk?t=\${Date.now()}" class="download-btn">
             ⬇️ APK Herunterladen
           </a>
-          <button class="refresh-btn" onclick="location.reload()">🔄 Aktualisieren</button>
+          <button class="refresh-btn">🔄 Aktualisieren</button>
         \`;
       } catch (e) {
         document.getElementById('content').innerHTML = \`
           <div class="error">Fehler: \${e.message}</div>
-          <button class="refresh-btn" onclick="location.reload()">🔄 Erneut versuchen</button>
+          <button class="refresh-btn">🔄 Erneut versuchen</button>
         \`;
       }
     }
@@ -370,7 +379,7 @@ setInterval(async () => {
 
 // Server starten
 httpServer.listen(PORT, () => {
-  console.log(`🎮 PlayTogether Server läuft auf Port ${PORT}`);
+  console.log(`🎮 Zockadoo Server läuft auf Port ${PORT}`);
   console.log(`📡 WebSocket bereit für Verbindungen`);
   console.log(`🔗 Client URL: ${CLIENT_URL}`);
   console.log(`💾 Database: PostgreSQL`);

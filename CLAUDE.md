@@ -143,7 +143,19 @@ Runs at https://playtogether.musikersuche.org, in `/opt/playtogether` on the VPS
 - The `prod-*` targets include `docker-compose.caddy.yml`; without it the client leaves the `caddy-proxy` network and the site answers with 502
 - Secrets are in `.env.production` on the server only
 
-## Android App
+## Name and Mascot
+
+- The app is called Zockadoo for users. `playtogether` stays the internal name (repo, packages, containers, domain).
+- The mascot is a cockatoo: `src/art/Mascot.tsx`, `public/favicon.svg`, `public/icons/`, and the PNGs in `twa/app/src/main/res`. Change them together.
+
+## Play Store App (`twa/`)
+
+- Trusted Web Activity that shows the live site full screen; app ID `de.mr_development.zockadoo`, version from `version.json`
+- Build with `cd twa && ./gradlew bundleRelease` (needs `ANDROID_HOME`); output is `app/build/outputs/bundle/release/app-release.aab`
+- Signing uses `ZOCKADOO_KEYSTORE` and `ZOCKADOO_KEYSTORE_PASSWORD`; never commit the keystore
+- Full screen needs `packages/client/public/.well-known/assetlinks.json` with the signing fingerprints, otherwise Chrome shows an address bar
+
+## Native Android App (`android/`)
 
 - Server URL configured in `android/app/build.gradle.kts` as `BuildConfig.SERVER_URL`
 - Debug build uses local network IP, release build uses production URL

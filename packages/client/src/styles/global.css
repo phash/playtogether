@@ -530,7 +530,7 @@ ol {
   position: relative;
   padding: 1.25rem 1rem 0;
   overflow: hidden;
-  background: var(--mustard);
+  background: var(--pink);
   border: var(--line);
   border-radius: var(--corner);
 }
