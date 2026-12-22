@@ -4,6 +4,8 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { CrossIcon } from '../art/Icons';
+import { Loading, Panel } from '../ui';
 
 const SERVER_URL = import.meta.env.VITE_SERVER_URL || 'http://localhost:3001';
 
@@ -157,190 +159,93 @@ export default function FriendsPage() {
     }
   };
 
-  if (!token) {
-    return (
-      <div className="container fade-in" style={{ paddingTop: '2rem' }}>
-        <div className="card text-center">
-          <p>Melde dich an, um Freunde zu verwalten.</p>
-          <button className="btn btn-primary mt-2" onClick={() => navigate('/')}>
-            Zur Startseite
-          </button>
-        </div>
-      </div>
-    );
+  if (loading) {
+    return <Loading>Wir laden deine Freunde…</Loading>;
   }
 
-  if (loading) {
-    return (
-      <div className="container" style={{ paddingTop: '4rem' }}>
-        <div className="loading">
-          <div className="spinner" />
-          <p className="mt-2 text-secondary">Lade...</p>
-        </div>
-      </div>
-    );
-  }
+  const nameOf = (username: string, displayName: string | null) => displayName || username;
 
   return (
-    <div className="container fade-in" style={{ paddingTop: '1.5rem' }}>
-      {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.5rem' }}>
-        <h1 style={{ fontSize: '1.5rem' }}>Freunde</h1>
-        <button
-          onClick={() => navigate('/')}
-          style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', fontSize: '1.2rem' }}
-        >
-          ✕
+    <div className="screen">
+      <header className="topbar">
+        <h1 className="grow">Freunde</h1>
+        <button className="icon-btn" onClick={() => navigate('/')} aria-label="Zur Startseite">
+          <CrossIcon />
         </button>
-      </div>
+      </header>
 
-      {/* Messages */}
-      {error && (
-        <div className="card" style={{ background: 'rgba(239, 68, 68, 0.2)', borderLeft: '4px solid var(--error)', marginBottom: '1rem' }}>
-          {error}
-        </div>
-      )}
-      {success && (
-        <div className="card" style={{ background: 'rgba(34, 197, 94, 0.2)', borderLeft: '4px solid var(--success)', marginBottom: '1rem' }}>
-          {success}
-        </div>
-      )}
-
-      {/* Add Friend */}
-      <div className="card mb-3">
-        <h2 style={{ fontSize: '1rem', marginBottom: '0.75rem' }}>Freund hinzufuegen</h2>
-        <div style={{ display: 'flex', gap: '0.5rem' }}>
-          <input
-            className="input"
-            type="text"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            placeholder="Benutzername"
-            style={{ flex: 1 }}
-            onKeyDown={(e) => e.key === 'Enter' && handleSendRequest()}
-          />
-          <button
-            className="btn btn-primary"
-            onClick={handleSendRequest}
-            disabled={!username.trim()}
-            style={{ width: 'auto', padding: '0.75rem 1.25rem' }}
-          >
-            Senden
-          </button>
-        </div>
-      </div>
-
-      {/* Incoming Requests */}
-      {requests.length > 0 && (
-        <div className="card mb-3">
-          <h2 style={{ fontSize: '1rem', marginBottom: '0.75rem' }}>
-            Anfragen ({requests.length})
-          </h2>
-          {requests.map((req) => (
-            <div
-              key={req.id}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '0.5rem 0',
-                borderBottom: '1px solid var(--surface-light)',
-              }}
-            >
-              <span>{req.fromDisplayName || req.fromUsername}</span>
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
-                <button
-                  onClick={() => handleAccept(req.fromUserId)}
-                  style={{
-                    padding: '0.35rem 0.75rem',
-                    borderRadius: 'var(--radius)',
-                    border: 'none',
-                    background: 'var(--success)',
-                    color: 'white',
-                    cursor: 'pointer',
-                    fontSize: '0.8rem',
-                  }}
-                >
-                  Annehmen
-                </button>
-                <button
-                  onClick={() => handleDecline(req.fromUserId)}
-                  style={{
-                    padding: '0.35rem 0.75rem',
-                    borderRadius: 'var(--radius)',
-                    border: '1px solid var(--error)',
-                    background: 'transparent',
-                    color: 'var(--error)',
-                    cursor: 'pointer',
-                    fontSize: '0.8rem',
-                  }}
-                >
-                  Ablehnen
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Friends List */}
-      <div className="card">
-        <h2 style={{ fontSize: '1rem', marginBottom: '0.75rem' }}>
-          Deine Freunde ({friends.length})
-        </h2>
-        {friends.length === 0 ? (
-          <p className="text-secondary text-center" style={{ padding: '1rem 0' }}>
-            Noch keine Freunde. Sende eine Anfrage!
-          </p>
+      <main className="column">
+        {!token ? (
+          <Panel title="Du bist nicht angemeldet">
+            <p>Freunde kannst du nur mit einem Konto verwalten. Zum Spielen brauchst du keins.</p>
+            <button className="btn btn-main" onClick={() => navigate('/')}>
+              Zur Startseite
+            </button>
+          </Panel>
         ) : (
-          friends.map((friend) => (
-            <div
-              key={friend.userId}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '0.6rem 0',
-                borderBottom: '1px solid var(--surface-light)',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <div
-                  style={{
-                    width: '32px',
-                    height: '32px',
-                    borderRadius: '50%',
-                    background: 'var(--primary)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontWeight: 'bold',
-                    fontSize: '0.9rem',
-                    color: 'white',
-                  }}
-                >
-                  {(friend.displayName || friend.username).charAt(0).toUpperCase()}
-                </div>
-                <span>{friend.displayName || friend.username}</span>
-              </div>
-              <button
-                onClick={() => handleRemove(friend.userId)}
-                style={{
-                  padding: '0.3rem 0.6rem',
-                  borderRadius: 'var(--radius)',
-                  border: '1px solid var(--surface-light)',
-                  background: 'transparent',
-                  color: 'var(--text-secondary)',
-                  cursor: 'pointer',
-                  fontSize: '0.75rem',
+          <>
+            <p role="status">
+              <strong>{error || success}</strong>
+            </p>
+
+            <Panel title="Freund hinzufügen">
+              <form
+                className="guess-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleSendRequest();
                 }}
               >
-                Entfernen
-              </button>
-            </div>
-          ))
+                <input
+                  className="field grow"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="Benutzername"
+                  aria-label="Benutzername"
+                />
+                <button className="btn btn-main btn-fit" disabled={!username.trim()}>
+                  Anfragen
+                </button>
+              </form>
+            </Panel>
+
+            {requests.length > 0 && (
+              <Panel title="Offene Anfragen">
+                <ul className="ranking">
+                  {requests.map((req) => (
+                    <li key={req.id} className="row-wrap">
+                      <span className="grow">{nameOf(req.fromUsername, req.fromDisplayName)}</span>
+                      <button className="btn btn-main btn-fit" onClick={() => handleAccept(req.fromUserId)}>
+                        Annehmen
+                      </button>
+                      <button className="btn btn-fit" onClick={() => handleDecline(req.fromUserId)}>
+                        Ablehnen
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </Panel>
+            )}
+
+            <Panel title="Deine Freunde">
+              {friends.length === 0 ? (
+                <p>Noch niemand hier. Schick oben eine Anfrage an einen Benutzernamen.</p>
+              ) : (
+                <ul className="ranking">
+                  {friends.map((friend) => (
+                    <li key={friend.userId}>
+                      <span className="grow">{nameOf(friend.username, friend.displayName)}</span>
+                      <button className="link" onClick={() => handleRemove(friend.userId)}>
+                        Entfernen
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+          </>
         )}
-      </div>
+      </main>
     </div>
   );
 }

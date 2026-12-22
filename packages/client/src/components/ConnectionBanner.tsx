@@ -7,22 +7,8 @@ export default function ConnectionBanner() {
   if (isConnected || !room) return null;
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        zIndex: 1000,
-        background: 'var(--error)',
-        color: 'white',
-        textAlign: 'center',
-        padding: '0.5rem',
-        fontSize: '0.875rem',
-        fontWeight: 600,
-      }}
-    >
-      Verbindung unterbrochen — versuche neu zu verbinden...
+    <div className="banner" role="alert">
+      Verbindung weg. Wir verbinden dich neu, dein Platz bleibt 30 Sekunden frei.
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { CrossIcon } from '../art/Icons';
 import { useGameStore } from '../store/gameStore';
 
 export default function ErrorToast() {
@@ -15,41 +16,10 @@ export default function ErrorToast() {
   if (!error) return null;
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        bottom: '80px',
-        left: '50%',
-        transform: 'translateX(-50%)',
-        zIndex: 1000,
-        background: 'var(--error)',
-        color: 'white',
-        padding: '0.75rem 1.5rem',
-        borderRadius: '8px',
-        fontSize: '0.875rem',
-        fontWeight: 500,
-        maxWidth: '90%',
-        textAlign: 'center',
-        boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
-        display: 'flex',
-        alignItems: 'center',
-        gap: '0.75rem',
-      }}
-    >
+    <div className="toast" role="alert">
       <span>{error}</span>
-      <button
-        onClick={clearError}
-        style={{
-          background: 'none',
-          border: 'none',
-          color: 'white',
-          cursor: 'pointer',
-          fontSize: '1rem',
-          padding: 0,
-          lineHeight: 1,
-        }}
-      >
-        ✕
+      <button className="icon-btn" onClick={clearError} aria-label="Meldung schließen">
+        <CrossIcon />
       </button>
     </div>
   );

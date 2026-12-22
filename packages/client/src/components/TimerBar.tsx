@@ -6,12 +6,17 @@ export default function TimerBar() {
   const timerValue = useGameStore((s) => s.timerValue);
   if (!timeLimit) return null;
 
-  const percent = Math.min(100, Math.max(0, ((timerValue ?? timeLimit) / timeLimit) * 100));
-  const color = percent > 60 ? 'var(--success)' : percent > 30 ? 'var(--warning)' : 'var(--error)';
+  const seconds = timerValue ?? timeLimit;
+  const share = Math.min(1, Math.max(0, seconds / timeLimit));
 
   return (
-    <div className="timer-bar">
-      <div className="timer-bar-fill" style={{ width: `${percent}%`, background: color }} />
+    <div className="timer" role="timer" aria-label={`Noch ${seconds} Sekunden`} data-low={share <= 0.3}>
+      <div className="timer-track">
+        <div className="timer-fill" style={{ transform: `scaleX(${share})` }} />
+      </div>
+      <span className="timer-value" aria-hidden="true">
+        {seconds}
+      </span>
     </div>
   );
 }

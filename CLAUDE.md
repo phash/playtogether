@@ -48,7 +48,7 @@ Makefile shortcuts for Docker: `make up`, `make down`, `make logs`, `make dev`, 
 ```
 packages/server/src/
 ├── games/           # Game engines, GameManager, PlaylistManager
-├── rooms/           # RoomManager (room lifecycle, 4-char codes)
+├── rooms/           # RoomManager (room lifecycle, 4-char codes), SessionManager (session flow)
 ├── socket/          # handlers.ts (all Socket.io message routing)
 ├── services/        # Business logic (auth, stats, leaderboard)
 ├── routes/          # REST API routes
@@ -66,6 +66,7 @@ class MyGameEngine extends BaseGameEngine {
   getState(): AnyGameState { }
   getGameType(): GameType { }
   protected startRound(): void { }
+  protected onPlayerRemoved(playerId: string): void { }  // keep the round going
 }
 ```
 
@@ -84,18 +85,25 @@ To add a new game:
 - Client messages: `create_room`, `join_room`, `game_action`, `moody_update`, etc.
 - Server messages: `room_created`, `game_state`, `player_joined`, `timer_tick`, etc.
 - 30-second disconnect grace period before removing players (reconnect via `reconnect` message)
+- `reconnect` requires the secret `reconnectToken` from `room_created`/`room_joined`; name and code are never enough
+- `game_state` is sent per player: `getStateFor(playerId)` hides answers and words until the reveal
 
 ### Client State Management
 - Zustand store in `packages/client/src/store/gameStore.ts` manages all state
 - Socket connection, room state, game state, and actions all in one store
-- Game-specific React components in `packages/client/src/games/`
+- Game-specific React components in `packages/client/src/games/`, rendered by `GamePage` by `gameState.type`
 
-### Room & Playlist System
+### Client Design System
+- Comic look: ink outlines, flat colours, one SVG character per game (`src/art/GameArt.tsx`)
+- Tokens in `src/styles/tokens.css` (each game sets `--ground` via `data-game`), shared classes in `global.css`, game parts in `games.css`
+- Shared components in `src/ui/` (`Panel`, `Balloon`, `Ranking`, `GuessForm`, ...); prefer them over inline styles
+- A new game needs a character in `ART`, a ground colour, and a case in `PlayerStrip`
+
+### Room & Session System
 - `RoomManager` handles room lifecycle (create, join, leave, reconnect)
 - Rooms identified by 4-character codes, host controls game start
-- `PlaylistManager` chains multiple games with cumulative scoring
-- Intermission screens between games show rankings and next game preview
-- Socket events: `intermission`, `timer_tick`, `playlist_ended`
+- `SessionManager` runs a session: countdown, game, results, vote on the next game, until the host ends it or fewer than 2 players remain
+- Socket events: `game_starting`, `game_results`, `vote_start`, `vote_result`, `session_ended`, `timer_tick`
 
 ### Scoring System
 - `calculateSpeedScore(base, timeLeftMs, maxTimeMs)` in `BaseGameEngine` for speed bonuses (1.0-2.0x)
