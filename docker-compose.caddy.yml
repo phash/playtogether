@@ -1,0 +1,19 @@
+# PlayTogether - connects the client to the central Caddy of the VPS
+#
+# Always deploy with this file (make prod-up does). Without it the client leaves
+# the caddy-proxy network and the site answers with 502.
+# Only the client joins that network; server, database and Redis stay internal.
+
+services:
+  server:
+    ports: !reset []
+
+  client:
+    ports: !reset []
+    networks:
+      - playtogether-network
+      - caddy-proxy
+
+networks:
+  caddy-proxy:
+    external: true
