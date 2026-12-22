@@ -181,6 +181,11 @@ export class HangmanEngine extends BaseGameEngine {
     };
   }
 
+  protected onPlayerRemoved(): void {
+    // Kooperativ: Es wird nie auf einzelne Spieler gewartet
+    this.emitGameState();
+  }
+
   /**
    * Erzeugt die Wortanzeige im Format "_ A _ _ E"
    */

@@ -130,6 +130,13 @@ export class GameManager {
   }
 
   /**
+   * Meldet dem laufenden Spiel, dass ein Spieler gegangen ist
+   */
+  removePlayer(roomId: string, playerId: string): void {
+    this.activeGames.get(roomId)?.removePlayer(playerId);
+  }
+
+  /**
    * Gibt den aktuellen Spielzustand zurück
    */
   getGameState(roomId: string): AnyGameState | null {

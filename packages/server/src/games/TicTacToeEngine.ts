@@ -100,6 +100,35 @@ export class TicTacToeEngine extends BaseGameEngine {
     };
   }
 
+  protected onPlayerRemoved(playerId: string): void {
+    let currentMatchAffected = false;
+
+    this.matches.forEach((match, index) => {
+      if (index < this.currentMatchIndex) return;
+      if (match.player1 !== playerId && match.player2 !== playerId) return;
+
+      const opponent = match.player1 === playerId ? match.player2 : match.player1;
+      const wasFinished = match.finished;
+      match.finished = true;
+      match.winner = this.playerIds.includes(opponent) ? opponent : null;
+
+      if (index === this.currentMatchIndex) {
+        currentMatchAffected = true;
+        if (!wasFinished) this.addScore(opponent, 100);
+      } else if (!wasFinished) {
+        this.addScore(opponent, 25); // Kampflos weiter, wie ein Freilos
+      }
+    });
+
+    if (currentMatchAffected) {
+      this.clearAllTimers();
+      this.emitGameState();
+      this.startTimer(() => this.advanceToNextMatch(this.matches[this.currentMatchIndex].winner ?? null), 2000);
+    } else {
+      this.emitGameState();
+    }
+  }
+
   // ---- Private Methoden ----
 
   private generateBracket(): void {
@@ -271,7 +300,10 @@ export class TicTacToeEngine extends BaseGameEngine {
       }
     }
 
-    this.currentMatchIndex++;
+    // Durch Weggang bereits entschiedene Matches überspringen
+    do {
+      this.currentMatchIndex++;
+    } while (this.matches[this.currentMatchIndex]?.finished);
 
     if (this.currentMatchIndex < this.matches.length) {
       // Naechstes Match in dieser Runde
@@ -334,7 +366,7 @@ export class TicTacToeEngine extends BaseGameEngine {
       }
     }
 
-    return winners;
+    return winners.filter((id) => this.playerIds.includes(id));
   }
 
   private checkWinner(match: TicTacToeMatch): string | null {

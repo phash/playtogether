@@ -22,7 +22,8 @@ import { getRandomEmojiDrawWords, ALL_EMOJIS } from '@playtogether/shared';
 export class EmojiDrawEngine extends BaseGameEngine {
   private words: { word: string; category: string }[] = [];
   private currentWord?: { word: string; category: string };
-  private drawerIndex: number = 0;
+  private drawerId: string = '';
+  private nextTurnIndex: number = 0;
   private playerOrder: string[];
   private emojiBoard: (string | null)[] = new Array(16).fill(null);
   private guesses: WordGuessEntry[] = [];
@@ -52,7 +53,9 @@ export class EmojiDrawEngine extends BaseGameEngine {
     this.solved = false;
     this.solvedBy = undefined;
 
-    this.drawerIndex = (this.currentRound - 1) % this.playerOrder.length;
+    const turn = this.nextTurnIndex % this.playerOrder.length;
+    this.drawerId = this.playerOrder[turn];
+    this.nextTurnIndex = turn + 1;
 
     this.phase = 'active';
     this.emitGameState();
@@ -79,8 +82,7 @@ export class EmojiDrawEngine extends BaseGameEngine {
   }
 
   private handlePlaceEmoji(playerId: string, data: { emoji: string; position: number }): void {
-    const drawerId = this.playerOrder[this.drawerIndex];
-    if (playerId !== drawerId) return;
+    if (playerId !== this.drawerId) return;
 
     if (data.position < 0 || data.position >= 16) return;
 
@@ -89,8 +91,7 @@ export class EmojiDrawEngine extends BaseGameEngine {
   }
 
   private handleRemoveEmoji(playerId: string, data: { position: number }): void {
-    const drawerId = this.playerOrder[this.drawerIndex];
-    if (playerId !== drawerId) return;
+    if (playerId !== this.drawerId) return;
 
     if (data.position < 0 || data.position >= 16) return;
 
@@ -99,8 +100,7 @@ export class EmojiDrawEngine extends BaseGameEngine {
   }
 
   private handleGuess(playerId: string, data: { text: string }): void {
-    const drawerId = this.playerOrder[this.drawerIndex];
-    if (playerId === drawerId) return;
+    if (playerId === this.drawerId) return;
     if (this.solved) return;
 
     const guessText = data.text.trim();
@@ -124,7 +124,7 @@ export class EmojiDrawEngine extends BaseGameEngine {
       const maxTimeMs = this.settings.timePerRound * 1000;
       const points = this.calculateSpeedScore(100, timeLeftMs, maxTimeMs);
       this.addScore(playerId, points);
-      this.addScore(drawerId, 50);
+      this.addScore(this.drawerId, 50);
 
       this.clearAllTimers();
       this.emitGameState();
@@ -132,6 +132,21 @@ export class EmojiDrawEngine extends BaseGameEngine {
       this.startTimer(() => {
         this.finishRound();
       }, 2000);
+    } else {
+      this.emitGameState();
+    }
+  }
+
+  protected onPlayerRemoved(playerId: string): void {
+    const index = this.playerOrder.indexOf(playerId);
+    this.playerOrder.splice(index, 1);
+    if (index < this.nextTurnIndex) {
+      this.nextTurnIndex--;
+    }
+
+    // Ohne Zeichner kann niemand weiterraten
+    if (playerId === this.drawerId && this.phase === 'active' && !this.solved) {
+      this.finishRound();
     } else {
       this.emitGameState();
     }
@@ -148,8 +163,6 @@ export class EmojiDrawEngine extends BaseGameEngine {
   }
 
   getState(): EmojiDrawGameState {
-    const drawerId = this.playerOrder[this.drawerIndex] || this.playerOrder[0];
-
     return {
       type: 'emoji_draw',
       currentRound: this.currentRound,
@@ -157,7 +170,7 @@ export class EmojiDrawEngine extends BaseGameEngine {
       phase: this.phase,
       timeRemaining: this.settings.timePerRound,
       scores: this.getScoresObject(),
-      drawerId,
+      drawerId: this.drawerId,
       word: this.currentWord?.word ?? '',
       category: this.currentWord?.category ?? '',
       emojiBoard: [...this.emojiBoard],

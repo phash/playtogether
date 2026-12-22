@@ -111,6 +111,19 @@ export class QuizChampEngine extends BaseGameEngine {
     }
   }
 
+  protected onPlayerRemoved(playerId: string): void {
+    this.playerAnswers.delete(playerId);
+    this.answerTimestamps.delete(playerId);
+    this.answerResults.delete(playerId);
+    this.streaks.delete(playerId);
+
+    if (this.phase === 'active' && this.allAnswersIn()) {
+      this.finishQuestion();
+    } else {
+      this.emitGameState();
+    }
+  }
+
   private allAnswersIn(): boolean {
     for (const answer of this.playerAnswers.values()) {
       if (answer === null) return false;

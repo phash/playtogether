@@ -23,7 +23,8 @@ import type { WordGuessWordEntry } from '@playtogether/shared';
 export class WordGuessEngine extends BaseGameEngine {
   private words: WordGuessWordEntry[] = [];
   private currentWord?: WordGuessWordEntry;
-  private explainerIndex: number = 0;
+  private explainerId: string = '';
+  private nextTurnIndex: number = 0;
   private playerOrder: string[];
   private guesses: WordGuessEntry[] = [];
   private solved: boolean = false;
@@ -54,7 +55,9 @@ export class WordGuessEngine extends BaseGameEngine {
     this.skipped = false;
 
     // Round-robin: each player gets a turn as explainer
-    this.explainerIndex = (this.currentRound - 1) % this.playerOrder.length;
+    const turn = this.nextTurnIndex % this.playerOrder.length;
+    this.explainerId = this.playerOrder[turn];
+    this.nextTurnIndex = turn + 1;
 
     this.phase = 'active';
     this.emitGameState();
@@ -75,10 +78,9 @@ export class WordGuessEngine extends BaseGameEngine {
   }
 
   private handleGuess(playerId: string, data: { text: string }): void {
-    const explainerId = this.playerOrder[this.explainerIndex];
 
     // Explainer can't guess
-    if (playerId === explainerId) return;
+    if (playerId === this.explainerId) return;
     if (this.solved) return;
 
     const guessText = data.text.trim();
@@ -105,7 +107,7 @@ export class WordGuessEngine extends BaseGameEngine {
       this.addScore(playerId, points);
 
       // Score for explainer: 50 points
-      this.addScore(explainerId, 50);
+      this.addScore(this.explainerId, 50);
 
       this.clearAllTimers();
       this.emitGameState();
@@ -120,12 +122,27 @@ export class WordGuessEngine extends BaseGameEngine {
   }
 
   private handleSkip(playerId: string): void {
-    const explainerId = this.playerOrder[this.explainerIndex];
-    if (playerId !== explainerId) return;
+    if (playerId !== this.explainerId) return;
 
     this.skipped = true;
     this.clearAllTimers();
     this.finishRound();
+  }
+
+  protected onPlayerRemoved(playerId: string): void {
+    const index = this.playerOrder.indexOf(playerId);
+    this.playerOrder.splice(index, 1);
+    if (index < this.nextTurnIndex) {
+      this.nextTurnIndex--;
+    }
+
+    // Ohne Erklärer kann niemand weiterraten
+    if (playerId === this.explainerId && this.phase === 'active' && !this.solved) {
+      this.skipped = true;
+      this.finishRound();
+    } else {
+      this.emitGameState();
+    }
   }
 
   private finishRound(): void {
@@ -139,8 +156,6 @@ export class WordGuessEngine extends BaseGameEngine {
   }
 
   getState(): WordGuessGameState {
-    const explainerId = this.playerOrder[this.explainerIndex] || this.playerOrder[0];
-
     return {
       type: 'word_guess',
       currentRound: this.currentRound,
@@ -148,7 +163,7 @@ export class WordGuessEngine extends BaseGameEngine {
       phase: this.phase,
       timeRemaining: this.settings.timePerRound,
       scores: this.getScoresObject(),
-      explainerId,
+      explainerId: this.explainerId,
       word: this.currentWord?.word ?? '',
       wordLength: this.currentWord?.word.length ?? 0,
       category: this.currentWord?.category ?? '',

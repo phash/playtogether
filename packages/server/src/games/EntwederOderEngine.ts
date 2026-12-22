@@ -108,6 +108,17 @@ export class EntwederOderEngine extends BaseGameEngine {
     };
   }
 
+  protected onPlayerRemoved(playerId: string): void {
+    this.votes.delete(playerId);
+
+    if (this.phase === 'active' && this.allVotesIn()) {
+      this.clearAllTimers();
+      this.finishVoting();
+    } else {
+      this.emitGameState();
+    }
+  }
+
   private allVotesIn(): boolean {
     for (const vote of this.votes.values()) {
       if (vote === null) return false;
