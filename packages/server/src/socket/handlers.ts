@@ -364,7 +364,7 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
           attach(room.id, reconnectedPlayerId);
         }
 
-        console.log(`🔄 ${player.name} hat sich in Raum ${room.code} wiederverbunden`);
+        console.log(`🔄 Spieler hat sich in Raum ${room.code} wiederverbunden`);
 
         send({
           type: 'room_joined',
@@ -451,7 +451,7 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
             playerName: player.name,
           });
 
-          console.log(`⏳ ${player.name} getrennt von Raum ${room.code} - ${DISCONNECT_GRACE_PERIOD_MS / 1000}s Grace Period`);
+          console.log(`⏳ Spieler getrennt von Raum ${room.code} - ${DISCONNECT_GRACE_PERIOD_MS / 1000}s Grace Period`);
 
           // Notify other players about the disconnection
           broadcastToRoom(roomId, {
@@ -471,7 +471,7 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
             const currentRoom = roomManager.getRoom(roomId);
             const currentPlayer = currentRoom?.players.get(playerId);
             if (currentPlayer && !currentPlayer.isConnected) {
-              console.log(`⌛ Grace Period abgelaufen für ${currentPlayer.name} in Raum ${currentRoom!.code}`);
+              console.log(`⌛ Grace Period abgelaufen in Raum ${currentRoom!.code}`);
               sessions.removePlayer(roomId, playerId);
             }
           }, DISCONNECT_GRACE_PERIOD_MS);

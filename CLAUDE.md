@@ -155,6 +155,13 @@ Runs at https://playtogether.musikersuche.org, in `/opt/playtogether` on the VPS
 - Signing uses `ZOCKADOO_KEYSTORE` and `ZOCKADOO_KEYSTORE_PASSWORD`; never commit the keystore
 - Full screen needs `packages/client/public/.well-known/assetlinks.json` with the signing fingerprints, otherwise Chrome shows an address bar
 
+- Store texts are in `twa/store/de-DE/`
+
+## Privacy
+
+- The policy is `packages/client/public/datenschutz.html`, served at `/datenschutz`. It must match the code: whoever stores or logs new player data updates it.
+- Never log player names or IP addresses. Without an account nothing about a player is written to the database.
+
 ## Native Android App (`android/`)
 
 - Server URL configured in `android/app/build.gradle.kts` as `BuildConfig.SERVER_URL`
