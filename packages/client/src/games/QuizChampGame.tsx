@@ -276,6 +276,9 @@ export default function QuizChampGame() {
       {hasAnswered && !state.showCorrectAnswer && (
         <div className="text-center">
           <p className="text-secondary">Warte auf andere Spieler...</p>
+          <p className="text-secondary">
+            {state.answeredPlayers.length} von {players.length} haben geantwortet
+          </p>
         </div>
       )}
     </div>

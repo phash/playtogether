@@ -318,6 +318,10 @@ export default function EntwederOderGame() {
         {question.optionB}
       </button>
 
+      <p className="text-center text-secondary">
+        {state.votedPlayers.length} von {players.length} haben abgestimmt
+      </p>
+
       {/* Waiting */}
       {hasVoted && (
         <div className="text-center fade-in">

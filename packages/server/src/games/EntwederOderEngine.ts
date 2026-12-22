@@ -89,8 +89,18 @@ export class EntwederOderEngine extends BaseGameEngine {
       if (this.allVotesIn()) {
         this.clearAllTimers();
         this.finishVoting();
+      } else {
+        this.emitGameState();
       }
     }
+  }
+
+  getStateFor(playerId: string): EntwederOderGameState {
+    const state = this.getState();
+    if (this.votes.has(playerId)) {
+      state.votes[playerId] = this.votes.get(playerId) ?? null;
+    }
+    return state;
   }
 
   getState(): EntwederOderGameState {
@@ -102,7 +112,11 @@ export class EntwederOderEngine extends BaseGameEngine {
       timeRemaining: this.settings.timePerRound,
       scores: this.getScoresObject(),
       currentQuestion: this.currentQuestion,
-      votes: Object.fromEntries(this.votes),
+      // Vor der Auflösung nur zeigen, wer abgestimmt hat, nicht was
+      votes: Object.fromEntries(
+        [...this.votes].map(([id, vote]) => [id, this.votingComplete ? vote : null])
+      ),
+      votedPlayers: [...this.votes].filter(([, vote]) => vote !== null).map(([id]) => id),
       votingComplete: this.votingComplete,
       results: this.results,
     };

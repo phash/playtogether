@@ -199,6 +199,14 @@ export class QuizChampEngine extends BaseGameEngine {
     }, 3000);
   }
 
+  getStateFor(playerId: string): QuizChampGameState {
+    const state = this.getState();
+    if (this.playerAnswers.has(playerId)) {
+      state.playerAnswers[playerId] = this.playerAnswers.get(playerId) ?? null;
+    }
+    return state;
+  }
+
   getState(): QuizChampGameState {
     const showAnswer = this.phase === 'reveal' || this.phase === 'end';
 
@@ -221,7 +229,13 @@ export class QuizChampEngine extends BaseGameEngine {
             correctIndex: showAnswer ? this.currentQuestion.correctIndex : -1,
           }
         : undefined,
-      playerAnswers: Object.fromEntries(this.playerAnswers),
+      // Vor der Auflösung nur zeigen, wer geantwortet hat, nicht was
+      playerAnswers: Object.fromEntries(
+        [...this.playerAnswers].map(([id, answer]) => [id, showAnswer ? answer : null])
+      ),
+      answeredPlayers: [...this.playerAnswers]
+        .filter(([, answer]) => answer !== null)
+        .map(([id]) => id),
       questionStartTime: this.questionStartTime,
       streaks: Object.fromEntries(this.streaks),
       answerResults: answerResultsObj,

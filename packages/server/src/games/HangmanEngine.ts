@@ -28,6 +28,7 @@ export class HangmanEngine extends BaseGameEngine {
   private correctLetters: Set<string> = new Set();
   private wrongLetters: Set<string> = new Set();
   private letterGuessedBy: Map<string, string> = new Map(); // letter -> playerId
+  private failedSolves: number = 0;
   private solved: boolean = false;
   private solvedBy?: string;
 
@@ -53,6 +54,7 @@ export class HangmanEngine extends BaseGameEngine {
     this.guessedLetters.clear();
     this.correctLetters.clear();
     this.wrongLetters.clear();
+    this.failedSolves = 0;
     this.letterGuessedBy.clear();
     this.solved = false;
     this.solvedBy = undefined;
@@ -107,12 +109,12 @@ export class HangmanEngine extends BaseGameEngine {
         this.emit('letter_wrong', {
           playerId: action.playerId,
           letter,
-          wrongCount: this.wrongLetters.size,
+          wrongCount: this.wrongCount(),
           maxWrong: MAX_WRONG_GUESSES,
         });
 
         // Prüfen ob zu viele Fehler
-        if (this.wrongLetters.size >= MAX_WRONG_GUESSES) {
+        if (this.wrongCount() >= MAX_WRONG_GUESSES) {
           this.roundLost();
           return;
         }
@@ -126,7 +128,7 @@ export class HangmanEngine extends BaseGameEngine {
 
       if (guess === this.currentWord) {
         // Richtig gelöst! Bonus: 50 * verbleibende Fehlerversuche
-        const remainingWrong = MAX_WRONG_GUESSES - this.wrongLetters.size;
+        const remainingWrong = MAX_WRONG_GUESSES - this.wrongCount();
         const bonus = 50 * remainingWrong;
         this.addScore(action.playerId, bonus);
 
@@ -139,16 +141,16 @@ export class HangmanEngine extends BaseGameEngine {
         this.roundWon(action.playerId);
       } else {
         // Falsch geraten zählt als Fehlversuch
-        this.wrongLetters.add('*'); // Platzhalter für fehlgeschlagenen Lösungsversuch
+        this.failedSolves++;
 
         this.emit('solve_wrong', {
           playerId: action.playerId,
           guess,
-          wrongCount: this.wrongLetters.size,
+          wrongCount: this.wrongCount(),
           maxWrong: MAX_WRONG_GUESSES,
         });
 
-        if (this.wrongLetters.size >= MAX_WRONG_GUESSES) {
+        if (this.wrongCount() >= MAX_WRONG_GUESSES) {
           this.roundLost();
           return;
         }
@@ -172,13 +174,18 @@ export class HangmanEngine extends BaseGameEngine {
       guessedLetters: [...this.guessedLetters],
       correctLetters: [...this.correctLetters],
       wrongLetters: [...this.wrongLetters],
-      wrongCount: this.wrongLetters.size,
+      wrongCount: this.wrongCount(),
       maxWrong: MAX_WRONG_GUESSES,
       letterGuessedBy: Object.fromEntries(this.letterGuessedBy),
       solved: this.solved,
       solvedBy: this.solvedBy,
       revealedWord: this.phase === 'reveal' ? this.currentWord : undefined,
     };
+  }
+
+  /** Falsche Buchstaben und falsche Lösungsversuche zählen gleich */
+  private wrongCount(): number {
+    return this.wrongLetters.size + this.failedSolves;
   }
 
   protected onPlayerRemoved(): void {
@@ -244,7 +251,7 @@ export class HangmanEngine extends BaseGameEngine {
 
     this.emit('round_lost', {
       word: this.currentWord,
-      wrongCount: this.wrongLetters.size,
+      wrongCount: this.wrongCount(),
     });
 
     this.emitGameState();

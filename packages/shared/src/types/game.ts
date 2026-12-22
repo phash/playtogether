@@ -210,7 +210,8 @@ export interface QuizChampQuestion {
 export interface QuizChampGameState extends GameState {
   type: 'quiz_champ';
   currentQuestion?: QuizChampQuestion;
-  playerAnswers: Record<string, number | null>;
+  playerAnswers: Record<string, number | null>; // vor der Auflösung nur die eigene Antwort
+  answeredPlayers: string[];
   questionStartTime: number;
   streaks: Record<string, number>; // playerId -> consecutive correct answers
   answerResults: Record<string, { correct: boolean; points: number }>;
@@ -232,7 +233,8 @@ export interface EntwederOderQuestion {
 export interface EntwederOderGameState extends GameState {
   type: 'entweder_oder';
   currentQuestion?: EntwederOderQuestion;
-  votes: Record<string, 'A' | 'B' | null>;
+  votes: Record<string, 'A' | 'B' | null>; // vor der Auflösung nur die eigene Stimme
+  votedPlayers: string[];
   votingComplete: boolean;
   results?: { a: number; b: number; total: number; percentA: number; percentB: number };
 }
@@ -294,7 +296,7 @@ export type RPSChoice = 'rock' | 'paper' | 'scissors';
 export interface RPSMatch {
   player1: string;
   player2: string;
-  choices: Record<string, RPSChoice | null>;
+  choices: Record<string, RPSChoice | 'hidden' | null>; // 'hidden' = gewählt, noch nicht aufgedeckt
   winner?: string | null; // null = draw
   round: number;
   maxRounds: number; // 1 or 3 (best-of-3)

@@ -35,7 +35,8 @@ export class SessionManager {
   constructor(
     private rooms: RoomManager,
     private games: GameManager,
-    private broadcast: (roomId: string, message: ServerMessage) => void
+    private broadcast: (roomId: string, message: ServerMessage) => void,
+    private sendTo: (playerId: string, message: ServerMessage) => void
   ) {}
 
   /**
@@ -185,12 +186,24 @@ export class SessionManager {
       (event, data) => {
         if (event === 'game_ended') {
           this.finishGame(room, data as GameEndedData);
+        } else if (event === 'game_state') {
+          this.sendGameStates(room);
         } else {
           this.broadcast(room.id, { type: event, payload: data } as ServerMessage);
         }
       }
     );
     engine?.start();
+  }
+
+  /** Jeder bekommt seine eigene Sicht, damit verdeckte Eingaben verdeckt bleiben */
+  private sendGameStates(room: Room): void {
+    for (const playerId of room.players.keys()) {
+      const state = this.games.getGameStateFor(room.id, playerId);
+      if (state) {
+        this.sendTo(playerId, { type: 'game_state', payload: { state } });
+      }
+    }
   }
 
   private finishGame(room: Room, data: GameEndedData): void {

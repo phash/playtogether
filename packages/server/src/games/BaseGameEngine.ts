@@ -52,6 +52,14 @@ export abstract class BaseGameEngine {
   abstract getGameType(): GameType;
 
   /**
+   * Zustand aus Sicht eines Spielers. getState() enthält nur, was alle sehen
+   * dürfen; Engines mit verdeckten Eingaben ergänzen hier die eigene.
+   */
+  getStateFor(_playerId: string): AnyGameState {
+    return this.getState();
+  }
+
+  /**
    * Spieler ist endgültig gegangen. Die übrigen spielen ohne ihn weiter;
    * bleibt nur einer übrig, endet das Spiel sofort.
    */

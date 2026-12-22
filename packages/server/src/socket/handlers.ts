@@ -37,7 +37,12 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
   const broadcastToRoom = (roomId: string, message: ServerMessage) => {
     io.to(roomId).emit('message', message);
   };
-  const sessions = new SessionManager(roomManager, gameManager, broadcastToRoom);
+  // Jeder Spieler hat einen eigenen Socket.io-Raum für persönliche Nachrichten
+  const playerChannel = (playerId: string) => `player:${playerId}`;
+  const sendToPlayer = (playerId: string, message: ServerMessage) => {
+    io.to(playerChannel(playerId)).emit('message', message);
+  };
+  const sessions = new SessionManager(roomManager, gameManager, broadcastToRoom, sendToPlayer);
 
   io.on('connection', (socket: Socket) => {
     console.log(`🔌 Neue Verbindung: ${socket.id}`);
@@ -50,6 +55,12 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
 
     const sendError = (code: string, message: string) => {
       send({ type: 'error', payload: { code, message } });
+    };
+
+    const attach = (roomId: string, playerId: string) => {
+      socketData.playerId = playerId;
+      socketData.roomId = roomId;
+      socket.join([roomId, playerChannel(playerId)]);
     };
 
     socket.on('message', (message: ClientMessage) => {
@@ -116,10 +127,7 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
           payload.settings
         );
 
-        socketData.playerId = playerId;
-        socketData.roomId = room.id;
-
-        socket.join(room.id);
+        attach(room.id, playerId);
 
         send({
           type: 'room_created',
@@ -147,10 +155,7 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
 
         const { room, playerId } = result;
 
-        socketData.playerId = playerId;
-        socketData.roomId = room.id;
-
-        socket.join(room.id);
+        attach(room.id, playerId);
 
         send({
           type: 'room_joined',
@@ -191,6 +196,7 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
       disconnectedPlayers.delete(socketData.playerId);
 
       const roomId = socketData.roomId;
+      socket.leave(playerChannel(socketData.playerId));
       sessions.removePlayer(roomId, socketData.playerId);
 
       socket.leave(roomId);
@@ -350,10 +356,7 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
         const player = room.players.get(reconnectedPlayerId)!;
         player.isConnected = true;
 
-        socketData.playerId = reconnectedPlayerId;
-        socketData.roomId = room.id;
-
-        socket.join(room.id);
+        attach(room.id, reconnectedPlayerId);
 
         console.log(`🔄 ${player.name} hat sich in Raum ${room.code} wiederverbunden`);
 
@@ -397,7 +400,7 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
 
         // Re-send game state if game is actively running
         if (room.status === 'playing') {
-          const gameState = gameManager.getGameState(room.id);
+          const gameState = gameManager.getGameStateFor(room.id, reconnectedPlayerId);
           if (gameState) {
             send({
               type: 'game_state',

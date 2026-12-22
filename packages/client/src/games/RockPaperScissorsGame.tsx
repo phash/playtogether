@@ -3,7 +3,7 @@
  */
 
 import { useGameStore } from '../store/gameStore';
-import type { RockPaperScissorsGameState, RPSChoice } from '@playtogether/shared';
+import type { RockPaperScissorsGameState, RPSChoice, RPSMatch } from '@playtogether/shared';
 
 const CHOICES: { value: RPSChoice; emoji: string; label: string }[] = [
   { value: 'rock', emoji: '🪨', label: 'Stein' },
@@ -11,25 +11,27 @@ const CHOICES: { value: RPSChoice; emoji: string; label: string }[] = [
   { value: 'paper', emoji: '📄', label: 'Papier' },
 ];
 
-function getChoiceEmoji(choice: RPSChoice | null): string {
+type ShownChoice = RPSChoice | 'hidden' | null;
+
+function getChoiceEmoji(choice: ShownChoice): string {
   if (!choice) return '❓';
   return CHOICES.find((c) => c.value === choice)?.emoji || '❓';
 }
 
-function getChoiceLabel(choice: RPSChoice | null): string {
+function getChoiceLabel(choice: ShownChoice): string {
   if (!choice) return '???';
   return CHOICES.find((c) => c.value === choice)?.label || '???';
 }
 
 // Who beats who
-function getWinner(c1: RPSChoice, c2: RPSChoice): 0 | 1 | 2 {
-  if (c1 === c2) return 0; // draw
-  if (
-    (c1 === 'rock' && c2 === 'scissors') ||
-    (c1 === 'scissors' && c2 === 'paper') ||
-    (c1 === 'paper' && c2 === 'rock')
-  ) return 1; // player 1
-  return 2; // player 2
+const BEATS: Record<RPSChoice, RPSChoice> = { rock: 'scissors', scissors: 'paper', paper: 'rock' };
+
+/** Gewinner der aufgedeckten Runde, null = unentschieden */
+function getRoundWinner(match: RPSMatch): string | null {
+  const c1 = match.choices[match.player1];
+  const c2 = match.choices[match.player2];
+  if (!c1 || !c2 || c1 === 'hidden' || c2 === 'hidden' || c1 === c2) return null;
+  return BEATS[c1] === c2 ? match.player1 : match.player2;
 }
 
 export default function RockPaperScissorsGame() {
@@ -147,11 +149,9 @@ export default function RockPaperScissorsGame() {
   const myChoice = playerId ? currentMatch.choices[playerId] : null;
   const hasChosen = myChoice !== null && myChoice !== undefined;
 
-  // Opponent's info
-  const opponentId = isPlayer1 ? currentMatch.player2 : currentMatch.player1;
-  const opponentChoice = opponentId ? currentMatch.choices[opponentId] : null;
   const bothChosen = currentMatch.choices[currentMatch.player1] != null &&
     currentMatch.choices[currentMatch.player2] != null;
+  const roundWinner = getRoundWinner(currentMatch);
 
   return (
     <div className="fade-in" style={{ paddingBottom: '80px' }}>
@@ -225,7 +225,7 @@ export default function RockPaperScissorsGame() {
       </div>
 
       {/* Reveal phase: show both choices */}
-      {(state.phase === 'reveal' || (bothChosen && currentMatch.finished)) && (
+      {state.phase === 'reveal' && bothChosen && (
         <div className="card fade-in" style={{ marginBottom: '1rem' }}>
           <div style={{
             display: 'flex',
@@ -235,10 +235,10 @@ export default function RockPaperScissorsGame() {
           }}>
             <div style={{ textAlign: 'center' }}>
               <div style={{ fontSize: '3.5rem', marginBottom: '0.5rem' }}>
-                {getChoiceEmoji(currentMatch.choices[currentMatch.player1] as RPSChoice | null)}
+                {getChoiceEmoji(currentMatch.choices[currentMatch.player1])}
               </div>
               <p style={{ fontSize: '0.85rem', fontWeight: '600' }}>
-                {getChoiceLabel(currentMatch.choices[currentMatch.player1] as RPSChoice | null)}
+                {getChoiceLabel(currentMatch.choices[currentMatch.player1])}
               </p>
             </div>
             <span style={{ fontSize: '1.2rem', fontWeight: 'bold', color: 'var(--text-secondary)' }}>
@@ -246,24 +246,24 @@ export default function RockPaperScissorsGame() {
             </span>
             <div style={{ textAlign: 'center' }}>
               <div style={{ fontSize: '3.5rem', marginBottom: '0.5rem' }}>
-                {getChoiceEmoji(currentMatch.choices[currentMatch.player2] as RPSChoice | null)}
+                {getChoiceEmoji(currentMatch.choices[currentMatch.player2])}
               </div>
               <p style={{ fontSize: '0.85rem', fontWeight: '600' }}>
-                {getChoiceLabel(currentMatch.choices[currentMatch.player2] as RPSChoice | null)}
+                {getChoiceLabel(currentMatch.choices[currentMatch.player2])}
               </p>
             </div>
           </div>
 
           {/* Round winner */}
-          {currentMatch.winner !== undefined && (
+          {!currentMatch.finished && (
             <div className="text-center" style={{ marginTop: '0.5rem' }}>
-              {currentMatch.winner === null ? (
+              {roundWinner === null ? (
                 <p style={{ fontWeight: '600', color: 'var(--warning)' }}>Unentschieden!</p>
-              ) : currentMatch.winner === playerId ? (
+              ) : roundWinner === playerId ? (
                 <p style={{ fontWeight: '600', color: 'var(--success)' }}>Du gewinnst die Runde!</p>
               ) : (
                 <p style={{ fontWeight: '600', color: 'var(--error)' }}>
-                  {getPlayerName(currentMatch.winner)} gewinnt die Runde!
+                  {getPlayerName(roundWinner)} gewinnt die Runde!
                 </p>
               )}
             </div>

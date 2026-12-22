@@ -147,6 +147,13 @@ export class GameManager {
   }
 
   /**
+   * Gibt den Spielzustand aus Sicht eines Spielers zurück
+   */
+  getGameStateFor(roomId: string, playerId: string): AnyGameState | null {
+    return this.activeGames.get(roomId)?.getStateFor(playerId) ?? null;
+  }
+
+  /**
    * Beendet ein Spiel
    */
   endGame(roomId: string): void {

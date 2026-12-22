@@ -15,9 +15,10 @@ beforeEach(() => {
   rooms = new RoomManager();
   games = new GameManager();
   sent = [];
-  sessions = new SessionManager(rooms, games, (_roomId, message) => {
+  const record = (_to: string, message: unknown) => {
     sent.push(structuredClone(message) as any);
-  });
+  };
+  sessions = new SessionManager(rooms, games, record, record);
 });
 afterEach(() => {
   vi.useRealTimers();
