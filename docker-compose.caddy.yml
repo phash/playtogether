@@ -15,5 +15,10 @@ services:
       - caddy-proxy
 
 networks:
+  # Fixed subnet: the automatic Docker address pools of the VPS are used up
+  playtogether-network:
+    ipam:
+      config:
+        - subnet: 10.238.43.0/24
   caddy-proxy:
     external: true
