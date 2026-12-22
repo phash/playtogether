@@ -251,6 +251,19 @@ describe('Neu laden (#8)', () => {
     expect(fresh.last('error').code).toBe('RECONNECT_FAILED');
   });
 
+  it('lässt den Namen nur bei Clients ohne Token gelten', async () => {
+    const [anna] = await createRoom('quiz_champ', ['Anna']);
+    for (const [name, usesReconnectToken] of [['Web', true], ['Android', undefined]] as const) {
+      const player = await newClient(name);
+      player.send('join_room', { code: anna.code, playerName: name, usesReconnectToken });
+      await until(() => player.code !== '');
+      player.token = undefined as any;
+      const again = await reload(player);
+      expect(again.playerId).toBe(usesReconnectToken ? '' : player.playerId);
+      expect(again.token).toEqual(usesReconnectToken ? '' : expect.any(String));
+    }
+  });
+
   it('gibt den Platz nach der Grace Period frei und hält den Server am Leben (#1)', async () => {
     const [anna, ben] = await createRoom('quiz_champ', ['Anna', 'Ben']);
     anna.send('start_game');

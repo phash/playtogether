@@ -77,6 +77,7 @@ export class RoomManager {
       score: 0,
       joinedAt: Date.now(),
       reconnectToken: randomUUID(),
+      requiresToken: false,
     };
 
     const roomSettings: RoomSettings = {
@@ -144,6 +145,7 @@ export class RoomManager {
       score: 0,
       joinedAt: Date.now(),
       reconnectToken: randomUUID(),
+      requiresToken: false,
     };
 
     room.players.set(playerId, player);

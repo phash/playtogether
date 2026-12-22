@@ -192,6 +192,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
         playerName,
         gameType,
         settings,
+        usesReconnectToken: true,
       },
     };
     socket.emit('message', message);
@@ -206,6 +207,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       payload: {
         code: code.toUpperCase(),
         playerName,
+        usesReconnectToken: true,
       },
     };
     socket.emit('message', message);

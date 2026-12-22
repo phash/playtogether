@@ -12,6 +12,7 @@ export interface Player {
   score: number;
   joinedAt: number;
   reconnectToken: string; // nur dem Spieler selbst bekannt
+  requiresToken: boolean; // false: Client kennt keine Tokens (Android), der Name genügt
 }
 
 export interface PlayerCreate {

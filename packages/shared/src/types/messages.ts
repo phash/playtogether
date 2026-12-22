@@ -29,6 +29,7 @@ export interface CreateRoomMessage {
     playerName: string;
     gameType: GameType;
     settings?: Partial<RoomSettings>;
+    usesReconnectToken?: boolean;
   };
 }
 
@@ -37,6 +38,7 @@ export interface JoinRoomMessage {
   payload: {
     code: string;
     playerName: string;
+    usesReconnectToken?: boolean;
   };
 }
 

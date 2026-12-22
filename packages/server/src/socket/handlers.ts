@@ -142,6 +142,7 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
       playerName: string;
       gameType: any;
       settings?: any;
+      usesReconnectToken?: boolean;
     }) {
       try {
         const { room, playerId } = roomManager.createRoom(
@@ -150,6 +151,7 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
           payload.settings
         );
 
+        room.players.get(playerId)!.requiresToken = payload.usesReconnectToken === true;
         attach(room.id, playerId);
 
         send({
@@ -165,7 +167,11 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
       }
     }
 
-    function handleJoinRoom(payload: { code: string; playerName: string }) {
+    function handleJoinRoom(payload: {
+      code: string;
+      playerName: string;
+      usesReconnectToken?: boolean;
+    }) {
       try {
         const result = roomManager.joinRoom(
           payload.code.toUpperCase(),
@@ -179,6 +185,7 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
 
         const { room, playerId } = result;
 
+        room.players.get(playerId)!.requiresToken = payload.usesReconnectToken === true;
         attach(room.id, playerId);
 
         send({
@@ -337,11 +344,13 @@ export function setupSocketHandlers(io: Server, roomManager: RoomManager): void 
         }
 
         // Mit Token ist der Spieler eindeutig, auch wenn der alte Socket noch
-        // als verbunden gilt. Ohne Token (Android) zählt der Name.
+        // als verbunden gilt. Der Name genügt nur bei Clients ohne Token (Android).
         const reconnectedPlayerId = [...room.players.values()].find((player) =>
           payload.reconnectToken
             ? player.reconnectToken === payload.reconnectToken
-            : !player.isConnected && player.name.toLowerCase() === payload.playerName.toLowerCase()
+            : !player.requiresToken &&
+              !player.isConnected &&
+              player.name.toLowerCase() === payload.playerName.toLowerCase()
         )?.id;
 
         if (!reconnectedPlayerId) {
